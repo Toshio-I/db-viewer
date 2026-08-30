@@ -1,0 +1,1127 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Craft Beer Hunter db-file Viewer</title>
+<style>
+  :root{
+    --page:#ffffff; --text:#111; --sub:#333;
+    --blue:#cfe8f5; --blueline:#8fc3dd;
+    --peach:#f7ddd2; --peachtext:#e6b3a0;
+    --yellow:#fdfdb3; --yline:#111; --blk:#000;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;background:var(--page);color:var(--text);
+    font-family:"Segoe UI",Meiryo,"Malgun Gothic","Microsoft YaHei",system-ui,sans-serif;}
+  .app{max-width:980px;margin:0 auto;padding:6px 16px 12px;position:relative;}
+  .title{text-align:center;font-size:26px;font-weight:800;margin:2px 0 8px;}
+  .main{display:grid;grid-template-columns:376px 1fr;gap:16px;align-items:start;margin-top:10px;}
+  .leftcol{display:flex;flex-direction:column;}
+
+  /* 言語ピッカー（右上・絶対配置） */
+  .langbar{position:absolute;right:16px;top:8px;display:flex;align-items:center;gap:6px;z-index:5;}
+  .langbar .globe{font-size:16px;}
+  .langsel{background:#fff;border:1px solid #bbb;border-radius:8px;padding:6px 10px;font-size:14px;color:#111;cursor:pointer;}
+
+  .topbar{display:grid;grid-template-columns:3fr 1fr auto;gap:14px;align-items:end;}
+  .tlabel{font-size:14px;color:var(--sub);margin:0 0 4px 2px;}
+  .filebox{display:flex;align-items:center;gap:8px;background:var(--blue);
+    border:1px solid var(--blueline);border-radius:8px;padding:6px;min-height:52px;overflow:hidden;}
+  .filebtn{background:var(--blk);color:#fff;font-weight:700;font-size:15px;
+    padding:8px 14px;border-radius:6px;cursor:pointer;white-space:nowrap;}
+  .filename{font-size:13px;color:#234;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  input[type=password]{width:100%;min-height:52px;background:var(--blue);
+    border:1px solid var(--blueline);border-radius:8px;padding:0 12px;font-size:16px;color:#123;}
+  .openbtn{background:var(--blk);color:#fff;font-weight:700;font-size:18px;border:0;
+    border-radius:8px;min-height:52px;padding:0 22px;cursor:pointer;}
+  .openbtn:disabled{opacity:.5;cursor:default;}
+  #status{font-size:13px;min-height:18px;margin:8px 2px 0;}
+  .err{color:#c62828;} .ok{color:#2e7d32;}
+
+  .photo{position:relative;background:var(--peach);
+    border:1px solid #333;border-radius:6px;aspect-ratio:1.6/1;overflow:hidden;
+    user-select:none;-webkit-user-select:none;touch-action:pan-y;}
+  .ptrack{display:flex;height:100%;will-change:transform;}
+  .slide{position:relative;flex:0 0 100%;height:100%;overflow:hidden;}
+  .slide img{position:absolute;top:50%;left:50%;transform-origin:center center;-webkit-user-drag:none;}
+  .pmemo{margin-top:4px;background:var(--yellow);border:1px solid var(--yline);border-radius:3px;
+    min-height:22px;padding:3px 8px;text-align:center;font-size:12px;color:var(--text);
+    white-space:pre-wrap;overflow-wrap:anywhere;}
+  .pempty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    font-size:40px;color:var(--peachtext);pointer-events:none;}
+  .pcount{position:absolute;top:8px;right:10px;background:rgba(0,0,0,.5);color:#fff;
+    font-size:12px;padding:2px 8px;border-radius:10px;}
+  .pnav{position:absolute;top:50%;transform:translateY(-50%);width:40px;height:56px;
+    display:flex;align-items:center;justify-content:center;font-size:34px;color:#fff;
+    background:rgba(0,0,0,.28);cursor:pointer;user-select:none;}
+  .pnav:hover{background:rgba(0,0,0,.45);}
+  .pnav.prev{left:0;border-radius:0 6px 6px 0;}
+  .pnav.next{right:0;border-radius:6px 0 0 6px;}
+
+  .fields{display:flex;flex-direction:column;gap:5px;}
+  .frow{display:grid;grid-template-columns:150px 1fr;align-items:center;gap:8px;}
+  .flabel{font-size:14px;color:var(--text);}
+  .fval{background:var(--yellow);border:1px solid var(--yline);border-radius:3px;
+    min-height:26px;padding:3px 9px;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere;}
+  .frow.memo{align-items:start;}
+  .frow.memo .fval{min-height:96px;}
+
+  .nav{display:flex;justify-content:space-between;align-items:center;margin-top:12px;gap:12px;}
+  .navcenter{display:flex;flex-direction:column;align-items:center;gap:3px;}
+  .chev{background:var(--blk);color:#fff;border:0;font-size:20px;font-weight:600;
+    width:130px;height:52px;cursor:pointer;}
+  .chev:disabled{opacity:.35;cursor:default;}
+  .chev.left{clip-path:polygon(22% 0, 100% 0, 100% 100%, 22% 100%, 0 50%);padding-left:18px;}
+  .chev.right{clip-path:polygon(0 0, 78% 0, 100% 50%, 78% 100%, 0 100%);padding-right:18px;}
+  .rotbtn{background:var(--blk);color:#fff;border:0;border-radius:8px;height:44px;
+    padding:0 14px;font-size:14px;cursor:pointer;line-height:1;
+    display:inline-flex;align-items:center;gap:6px;}
+  .rotbtn .rotico{font-size:20px;}
+  .rotbtn:disabled{opacity:.35;cursor:default;}
+  .reccount{font-size:13px;color:var(--sub);}
+
+  .ctxmenu{position:absolute;display:none;z-index:60;background:#fff;border:1px solid #999;
+    border-radius:6px;box-shadow:0 4px 14px rgba(0,0,0,.25);font-size:14px;padding:8px 14px;cursor:pointer;}
+  .ctxmenu:hover{background:#f0f0f0;}
+  .hint{font-size:12px;color:#888;margin-top:14px;line-height:1.7;}
+  #lightbox{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;z-index:70;cursor:zoom-out;overflow:hidden;}
+  #lightbox img{position:absolute;top:50%;left:50%;transform-origin:center center;}
+  .pfields{margin-top:10px;}
+  .pfields .frow{grid-template-columns:132px 1fr;}
+  .pfields .fval{min-height:24px;}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="langbar">
+    <span class="globe">🌐</span>
+    <select id="lang" class="langsel"></select>
+  </div>
+  <h1 class="title" id="title">Craft Beer Hunter db-file Viewer</h1>
+
+  <div class="topbar">
+    <div>
+      <div class="tlabel" id="t_backup">Backup file (.dbp)</div>
+      <label class="filebox">
+        <span class="filebtn" id="t_select">Select File</span>
+        <span class="filename" id="filename">-</span>
+        <input type="file" id="file" accept=".dbp,.db,application/octet-stream" hidden />
+      </label>
+    </div>
+    <div>
+      <div class="tlabel" id="t_pw">Password</div>
+      <input type="password" id="pw" />
+    </div>
+    <button class="openbtn" id="open">Open</button>
+  </div>
+  <div id="status"></div>
+
+  <div class="main">
+    <div class="leftcol">
+      <div class="photo" id="photo">
+        <div class="ptrack" id="ptrack"></div>
+        <div class="pempty" id="pempty">写真</div>
+        <div class="pcount" id="pcount"></div>
+        <div class="pnav prev" id="pprev" style="display:none">‹</div>
+        <div class="pnav next" id="pnext" style="display:none">›</div>
+      </div>
+      <div class="pmemo" id="pmemo"></div>
+      <div class="fields pfields" id="pfields"></div>
+    </div>
+    <div class="fields" id="fields"></div>
+  </div>
+
+  <div class="nav">
+    <button class="chev left" id="back">Back</button>
+    <div class="navcenter">
+      <button class="rotbtn" id="rotate" title="Rotate"><span class="rotico">⟳</span><span id="t_rotate"></span></button>
+      <div class="reccount" id="reccount"></div>
+    </div>
+    <button class="chev right" id="next">Next</button>
+  </div>
+</div>
+
+<div class="ctxmenu" id="ctx">Export</div>
+<div id="lightbox"><img id="lightboxImg" alt="" /></div>
+
+<!-- ジャンル等の多言語マスター（ビルド時に master_data.json を埋め込み） -->
+<script id="masterData" type="application/json">
+{
+  "genres": {
+    "ja": [
+      { "GenreId": 1, "SubGenreId": 1, "Genre": "ラガー", "SubGenre": "ピルスナー" },
+      { "GenreId": 1, "SubGenreId": 2, "Genre": "ラガー", "SubGenre": "ヘレス" },
+      { "GenreId": 1, "SubGenreId": 3, "Genre": "ラガー", "SubGenre": "デュンケル" },
+      { "GenreId": 1, "SubGenreId": 4, "Genre": "ラガー", "SubGenre": "シュヴァルツ" },
+      { "GenreId": 1, "SubGenreId": 5, "Genre": "ラガー", "SubGenre": "ボック" },
+      { "GenreId": 1, "SubGenreId": 6, "Genre": "ラガー", "SubGenre": "メルツェン" },
+      { "GenreId": 1, "SubGenreId": 7, "Genre": "ラガー", "SubGenre": "アメリカンラガー" },
+      { "GenreId": 2, "SubGenreId": 8, "Genre": "エール", "SubGenre": "ペールエール" },
+      { "GenreId": 2, "SubGenreId": 9, "Genre": "エール", "SubGenre": "IPA" },
+      { "GenreId": 2, "SubGenreId": 10, "Genre": "エール", "SubGenre": "セッションIPA" },
+      { "GenreId": 2, "SubGenreId": 11, "Genre": "エール", "SubGenre": "ヘイジーIPA" },
+      { "GenreId": 2, "SubGenreId": 12, "Genre": "エール", "SubGenre": "ブラウンエール" },
+      { "GenreId": 2, "SubGenreId": 13, "Genre": "エール", "SubGenre": "ポーター" },
+      { "GenreId": 2, "SubGenreId": 14, "Genre": "エール", "SubGenre": "スタウト" },
+      { "GenreId": 2, "SubGenreId": 15, "Genre": "エール", "SubGenre": "バーレーワイン" },
+      { "GenreId": 2, "SubGenreId": 16, "Genre": "エール", "SubGenre": "ゴールデンエール" },
+      { "GenreId": 2, "SubGenreId": 17, "Genre": "エール", "SubGenre": "アンバーエール" },
+      { "GenreId": 3, "SubGenreId": 18, "Genre": "ヴァイツェン", "SubGenre": "ヘーフェヴァイツェン" },
+      { "GenreId": 3, "SubGenreId": 19, "Genre": "ヴァイツェン", "SubGenre": "ヴァイツェンボック" },
+      { "GenreId": 3, "SubGenreId": 20, "Genre": "ヴァイツェン", "SubGenre": "ベルジャンウィット" },
+      { "GenreId": 3, "SubGenreId": 21, "Genre": "ヴァイツェン", "SubGenre": "アメリカンウィート" },
+      { "GenreId": 4, "SubGenreId": 22, "Genre": "ベルギー", "SubGenre": "セゾン" },
+      { "GenreId": 4, "SubGenreId": 23, "Genre": "ベルギー", "SubGenre": "トリペル" },
+      { "GenreId": 4, "SubGenreId": 24, "Genre": "ベルギー", "SubGenre": "デュベル" },
+      { "GenreId": 4, "SubGenreId": 25, "Genre": "ベルギー", "SubGenre": "ベルジャンストロング" },
+      { "GenreId": 4, "SubGenreId": 26, "Genre": "ベルギー", "SubGenre": "ランビック" },
+      { "GenreId": 5, "SubGenreId": 27, "Genre": "サワー", "SubGenre": "ゴーゼ" },
+      { "GenreId": 5, "SubGenreId": 28, "Genre": "サワー", "SubGenre": "ベルリナーヴァイセ" },
+      { "GenreId": 5, "SubGenreId": 29, "Genre": "サワー", "SubGenre": "フランダースレッド" },
+      { "GenreId": 5, "SubGenreId": 30, "Genre": "サワー", "SubGenre": "フルーツサワー" },
+      { "GenreId": 6, "SubGenreId": 31, "Genre": "その他", "SubGenre": "フルーツビール" },
+      { "GenreId": 6, "SubGenreId": 32, "Genre": "その他", "SubGenre": "スモークビール" },
+      { "GenreId": 6, "SubGenreId": 33, "Genre": "その他", "SubGenre": "ハーブ&スパイス" },
+      { "GenreId": 6, "SubGenreId": 34, "Genre": "その他", "SubGenre": "その他" }
+    ],
+    "en": [
+      { "GenreId": 1, "SubGenreId": 1, "Genre": "Lager", "SubGenre": "Pilsner" },
+      { "GenreId": 1, "SubGenreId": 2, "Genre": "Lager", "SubGenre": "Helles" },
+      { "GenreId": 1, "SubGenreId": 3, "Genre": "Lager", "SubGenre": "Dunkel" },
+      { "GenreId": 1, "SubGenreId": 4, "Genre": "Lager", "SubGenre": "Schwarzbier" },
+      { "GenreId": 1, "SubGenreId": 5, "Genre": "Lager", "SubGenre": "Bock" },
+      { "GenreId": 1, "SubGenreId": 6, "Genre": "Lager", "SubGenre": "Märzen" },
+      { "GenreId": 1, "SubGenreId": 7, "Genre": "Lager", "SubGenre": "American Lager" },
+      { "GenreId": 2, "SubGenreId": 8, "Genre": "Ale", "SubGenre": "Pale Ale" },
+      { "GenreId": 2, "SubGenreId": 9, "Genre": "Ale", "SubGenre": "IPA" },
+      { "GenreId": 2, "SubGenreId": 10, "Genre": "Ale", "SubGenre": "Session IPA" },
+      { "GenreId": 2, "SubGenreId": 11, "Genre": "Ale", "SubGenre": "Hazy IPA" },
+      { "GenreId": 2, "SubGenreId": 12, "Genre": "Ale", "SubGenre": "Brown Ale" },
+      { "GenreId": 2, "SubGenreId": 13, "Genre": "Ale", "SubGenre": "Porter" },
+      { "GenreId": 2, "SubGenreId": 14, "Genre": "Ale", "SubGenre": "Stout" },
+      { "GenreId": 2, "SubGenreId": 15, "Genre": "Ale", "SubGenre": "Barley Wine" },
+      { "GenreId": 2, "SubGenreId": 16, "Genre": "Ale", "SubGenre": "Golden Ale" },
+      { "GenreId": 2, "SubGenreId": 17, "Genre": "Ale", "SubGenre": "Amber Ale" },
+      { "GenreId": 3, "SubGenreId": 18, "Genre": "Wheat", "SubGenre": "Hefeweizen" },
+      { "GenreId": 3, "SubGenreId": 19, "Genre": "Wheat", "SubGenre": "Weizenbock" },
+      { "GenreId": 3, "SubGenreId": 20, "Genre": "Wheat", "SubGenre": "Witbier" },
+      { "GenreId": 3, "SubGenreId": 21, "Genre": "Wheat", "SubGenre": "American Wheat" },
+      { "GenreId": 4, "SubGenreId": 22, "Genre": "Belgian", "SubGenre": "Saison" },
+      { "GenreId": 4, "SubGenreId": 23, "Genre": "Belgian", "SubGenre": "Tripel" },
+      { "GenreId": 4, "SubGenreId": 24, "Genre": "Belgian", "SubGenre": "Dubbel" },
+      { "GenreId": 4, "SubGenreId": 25, "Genre": "Belgian", "SubGenre": "Belgian Strong Ale" },
+      { "GenreId": 4, "SubGenreId": 26, "Genre": "Belgian", "SubGenre": "Lambic" },
+      { "GenreId": 5, "SubGenreId": 27, "Genre": "Sour", "SubGenre": "Gose" },
+      { "GenreId": 5, "SubGenreId": 28, "Genre": "Sour", "SubGenre": "Berliner Weisse" },
+      { "GenreId": 5, "SubGenreId": 29, "Genre": "Sour", "SubGenre": "Flanders Red" },
+      { "GenreId": 5, "SubGenreId": 30, "Genre": "Sour", "SubGenre": "Fruit Sour" },
+      { "GenreId": 6, "SubGenreId": 31, "Genre": "Other", "SubGenre": "Fruit Beer" },
+      { "GenreId": 6, "SubGenreId": 32, "Genre": "Other", "SubGenre": "Smoked Beer" },
+      { "GenreId": 6, "SubGenreId": 33, "Genre": "Other", "SubGenre": "Herb & Spice" },
+      { "GenreId": 6, "SubGenreId": 34, "Genre": "Other", "SubGenre": "Other" }
+    ],
+    "de": [
+      { "GenreId": 1, "SubGenreId": 1, "Genre": "Lager", "SubGenre": "Pilsner" },
+      { "GenreId": 1, "SubGenreId": 2, "Genre": "Lager", "SubGenre": "Helles" },
+      { "GenreId": 1, "SubGenreId": 3, "Genre": "Lager", "SubGenre": "Dunkel" },
+      { "GenreId": 1, "SubGenreId": 4, "Genre": "Lager", "SubGenre": "Schwarzbier" },
+      { "GenreId": 1, "SubGenreId": 5, "Genre": "Lager", "SubGenre": "Bock" },
+      { "GenreId": 1, "SubGenreId": 6, "Genre": "Lager", "SubGenre": "Märzen" },
+      { "GenreId": 1, "SubGenreId": 7, "Genre": "Lager", "SubGenre": "American Lager" },
+      { "GenreId": 2, "SubGenreId": 8, "Genre": "Ale", "SubGenre": "Pale Ale" },
+      { "GenreId": 2, "SubGenreId": 9, "Genre": "Ale", "SubGenre": "IPA" },
+      { "GenreId": 2, "SubGenreId": 10, "Genre": "Ale", "SubGenre": "Session IPA" },
+      { "GenreId": 2, "SubGenreId": 11, "Genre": "Ale", "SubGenre": "Hazy IPA" },
+      { "GenreId": 2, "SubGenreId": 12, "Genre": "Ale", "SubGenre": "Brown Ale" },
+      { "GenreId": 2, "SubGenreId": 13, "Genre": "Ale", "SubGenre": "Porter" },
+      { "GenreId": 2, "SubGenreId": 14, "Genre": "Ale", "SubGenre": "Stout" },
+      { "GenreId": 2, "SubGenreId": 15, "Genre": "Ale", "SubGenre": "Barley Wine" },
+      { "GenreId": 2, "SubGenreId": 16, "Genre": "Ale", "SubGenre": "Golden Ale" },
+      { "GenreId": 2, "SubGenreId": 17, "Genre": "Ale", "SubGenre": "Amber Ale" },
+      { "GenreId": 3, "SubGenreId": 18, "Genre": "Weizen", "SubGenre": "Hefeweizen" },
+      { "GenreId": 3, "SubGenreId": 19, "Genre": "Weizen", "SubGenre": "Weizenbock" },
+      { "GenreId": 3, "SubGenreId": 20, "Genre": "Weizen", "SubGenre": "Witbier" },
+      { "GenreId": 3, "SubGenreId": 21, "Genre": "Weizen", "SubGenre": "American Wheat" },
+      { "GenreId": 4, "SubGenreId": 22, "Genre": "Belgisch", "SubGenre": "Saison" },
+      { "GenreId": 4, "SubGenreId": 23, "Genre": "Belgisch", "SubGenre": "Tripel" },
+      { "GenreId": 4, "SubGenreId": 24, "Genre": "Belgisch", "SubGenre": "Dubbel" },
+      { "GenreId": 4, "SubGenreId": 25, "Genre": "Belgisch", "SubGenre": "Belgian Strong Ale" },
+      { "GenreId": 4, "SubGenreId": 26, "Genre": "Belgisch", "SubGenre": "Lambic" },
+      { "GenreId": 5, "SubGenreId": 27, "Genre": "Sauer", "SubGenre": "Gose" },
+      { "GenreId": 5, "SubGenreId": 28, "Genre": "Sauer", "SubGenre": "Berliner Weisse" },
+      { "GenreId": 5, "SubGenreId": 29, "Genre": "Sauer", "SubGenre": "Flanders Red" },
+      { "GenreId": 5, "SubGenreId": 30, "Genre": "Sauer", "SubGenre": "Fruit Sour" },
+      { "GenreId": 6, "SubGenreId": 31, "Genre": "Andere", "SubGenre": "Fruit Beer" },
+      { "GenreId": 6, "SubGenreId": 32, "Genre": "Andere", "SubGenre": "Smoked Beer" },
+      { "GenreId": 6, "SubGenreId": 33, "Genre": "Andere", "SubGenre": "Herb & Spice" },
+      { "GenreId": 6, "SubGenreId": 34, "Genre": "Andere", "SubGenre": "Other" }
+    ],
+    "fr": [
+      { "GenreId": 1, "SubGenreId": 1, "Genre": "Lager", "SubGenre": "Pilsner" },
+      { "GenreId": 1, "SubGenreId": 2, "Genre": "Lager", "SubGenre": "Helles" },
+      { "GenreId": 1, "SubGenreId": 3, "Genre": "Lager", "SubGenre": "Dunkel" },
+      { "GenreId": 1, "SubGenreId": 4, "Genre": "Lager", "SubGenre": "Schwarzbier" },
+      { "GenreId": 1, "SubGenreId": 5, "Genre": "Lager", "SubGenre": "Bock" },
+      { "GenreId": 1, "SubGenreId": 6, "Genre": "Lager", "SubGenre": "Märzen" },
+      { "GenreId": 1, "SubGenreId": 7, "Genre": "Lager", "SubGenre": "American Lager" },
+      { "GenreId": 2, "SubGenreId": 8, "Genre": "Ale", "SubGenre": "Pale Ale" },
+      { "GenreId": 2, "SubGenreId": 9, "Genre": "Ale", "SubGenre": "IPA" },
+      { "GenreId": 2, "SubGenreId": 10, "Genre": "Ale", "SubGenre": "Session IPA" },
+      { "GenreId": 2, "SubGenreId": 11, "Genre": "Ale", "SubGenre": "Hazy IPA" },
+      { "GenreId": 2, "SubGenreId": 12, "Genre": "Ale", "SubGenre": "Brown Ale" },
+      { "GenreId": 2, "SubGenreId": 13, "Genre": "Ale", "SubGenre": "Porter" },
+      { "GenreId": 2, "SubGenreId": 14, "Genre": "Ale", "SubGenre": "Stout" },
+      { "GenreId": 2, "SubGenreId": 15, "Genre": "Ale", "SubGenre": "Barley Wine" },
+      { "GenreId": 2, "SubGenreId": 16, "Genre": "Ale", "SubGenre": "Golden Ale" },
+      { "GenreId": 2, "SubGenreId": 17, "Genre": "Ale", "SubGenre": "Amber Ale" },
+      { "GenreId": 3, "SubGenreId": 18, "Genre": "Blanche", "SubGenre": "Hefeweizen" },
+      { "GenreId": 3, "SubGenreId": 19, "Genre": "Blanche", "SubGenre": "Weizenbock" },
+      { "GenreId": 3, "SubGenreId": 20, "Genre": "Blanche", "SubGenre": "Witbier" },
+      { "GenreId": 3, "SubGenreId": 21, "Genre": "Blanche", "SubGenre": "American Wheat" },
+      { "GenreId": 4, "SubGenreId": 22, "Genre": "Belge", "SubGenre": "Saison" },
+      { "GenreId": 4, "SubGenreId": 23, "Genre": "Belge", "SubGenre": "Tripel" },
+      { "GenreId": 4, "SubGenreId": 24, "Genre": "Belge", "SubGenre": "Dubbel" },
+      { "GenreId": 4, "SubGenreId": 25, "Genre": "Belge", "SubGenre": "Belgian Strong Ale" },
+      { "GenreId": 4, "SubGenreId": 26, "Genre": "Belge", "SubGenre": "Lambic" },
+      { "GenreId": 5, "SubGenreId": 27, "Genre": "Sure", "SubGenre": "Gose" },
+      { "GenreId": 5, "SubGenreId": 28, "Genre": "Sure", "SubGenre": "Berliner Weisse" },
+      { "GenreId": 5, "SubGenreId": 29, "Genre": "Sure", "SubGenre": "Flanders Red" },
+      { "GenreId": 5, "SubGenreId": 30, "Genre": "Sure", "SubGenre": "Fruit Sour" },
+      { "GenreId": 6, "SubGenreId": 31, "Genre": "Autre", "SubGenre": "Fruit Beer" },
+      { "GenreId": 6, "SubGenreId": 32, "Genre": "Autre", "SubGenre": "Smoked Beer" },
+      { "GenreId": 6, "SubGenreId": 33, "Genre": "Autre", "SubGenre": "Herb & Spice" },
+      { "GenreId": 6, "SubGenreId": 34, "Genre": "Autre", "SubGenre": "Other" }
+    ],
+    "es": [
+      { "GenreId": 1, "SubGenreId": 1, "Genre": "Lager", "SubGenre": "Pilsner" },
+      { "GenreId": 1, "SubGenreId": 2, "Genre": "Lager", "SubGenre": "Helles" },
+      { "GenreId": 1, "SubGenreId": 3, "Genre": "Lager", "SubGenre": "Dunkel" },
+      { "GenreId": 1, "SubGenreId": 4, "Genre": "Lager", "SubGenre": "Schwarzbier" },
+      { "GenreId": 1, "SubGenreId": 5, "Genre": "Lager", "SubGenre": "Bock" },
+      { "GenreId": 1, "SubGenreId": 6, "Genre": "Lager", "SubGenre": "Märzen" },
+      { "GenreId": 1, "SubGenreId": 7, "Genre": "Lager", "SubGenre": "American Lager" },
+      { "GenreId": 2, "SubGenreId": 8, "Genre": "Ale", "SubGenre": "Pale Ale" },
+      { "GenreId": 2, "SubGenreId": 9, "Genre": "Ale", "SubGenre": "IPA" },
+      { "GenreId": 2, "SubGenreId": 10, "Genre": "Ale", "SubGenre": "Session IPA" },
+      { "GenreId": 2, "SubGenreId": 11, "Genre": "Ale", "SubGenre": "Hazy IPA" },
+      { "GenreId": 2, "SubGenreId": 12, "Genre": "Ale", "SubGenre": "Brown Ale" },
+      { "GenreId": 2, "SubGenreId": 13, "Genre": "Ale", "SubGenre": "Porter" },
+      { "GenreId": 2, "SubGenreId": 14, "Genre": "Ale", "SubGenre": "Stout" },
+      { "GenreId": 2, "SubGenreId": 15, "Genre": "Ale", "SubGenre": "Barley Wine" },
+      { "GenreId": 2, "SubGenreId": 16, "Genre": "Ale", "SubGenre": "Golden Ale" },
+      { "GenreId": 2, "SubGenreId": 17, "Genre": "Ale", "SubGenre": "Amber Ale" },
+      { "GenreId": 3, "SubGenreId": 18, "Genre": "Trigo", "SubGenre": "Hefeweizen" },
+      { "GenreId": 3, "SubGenreId": 19, "Genre": "Trigo", "SubGenre": "Weizenbock" },
+      { "GenreId": 3, "SubGenreId": 20, "Genre": "Trigo", "SubGenre": "Witbier" },
+      { "GenreId": 3, "SubGenreId": 21, "Genre": "Trigo", "SubGenre": "American Wheat" },
+      { "GenreId": 4, "SubGenreId": 22, "Genre": "Belga", "SubGenre": "Saison" },
+      { "GenreId": 4, "SubGenreId": 23, "Genre": "Belga", "SubGenre": "Tripel" },
+      { "GenreId": 4, "SubGenreId": 24, "Genre": "Belga", "SubGenre": "Dubbel" },
+      { "GenreId": 4, "SubGenreId": 25, "Genre": "Belga", "SubGenre": "Belgian Strong Ale" },
+      { "GenreId": 4, "SubGenreId": 26, "Genre": "Belga", "SubGenre": "Lambic" },
+      { "GenreId": 5, "SubGenreId": 27, "Genre": "Ácida", "SubGenre": "Gose" },
+      { "GenreId": 5, "SubGenreId": 28, "Genre": "Ácida", "SubGenre": "Berliner Weisse" },
+      { "GenreId": 5, "SubGenreId": 29, "Genre": "Ácida", "SubGenre": "Flanders Red" },
+      { "GenreId": 5, "SubGenreId": 30, "Genre": "Ácida", "SubGenre": "Fruit Sour" },
+      { "GenreId": 6, "SubGenreId": 31, "Genre": "Otro", "SubGenre": "Fruit Beer" },
+      { "GenreId": 6, "SubGenreId": 32, "Genre": "Otro", "SubGenre": "Smoked Beer" },
+      { "GenreId": 6, "SubGenreId": 33, "Genre": "Otro", "SubGenre": "Herb & Spice" },
+      { "GenreId": 6, "SubGenreId": 34, "Genre": "Otro", "SubGenre": "Other" }
+    ],
+    "it": [
+      { "GenreId": 1, "SubGenreId": 1, "Genre": "Lager", "SubGenre": "Pilsner" },
+      { "GenreId": 1, "SubGenreId": 2, "Genre": "Lager", "SubGenre": "Helles" },
+      { "GenreId": 1, "SubGenreId": 3, "Genre": "Lager", "SubGenre": "Dunkel" },
+      { "GenreId": 1, "SubGenreId": 4, "Genre": "Lager", "SubGenre": "Schwarzbier" },
+      { "GenreId": 1, "SubGenreId": 5, "Genre": "Lager", "SubGenre": "Bock" },
+      { "GenreId": 1, "SubGenreId": 6, "Genre": "Lager", "SubGenre": "Märzen" },
+      { "GenreId": 1, "SubGenreId": 7, "Genre": "Lager", "SubGenre": "American Lager" },
+      { "GenreId": 2, "SubGenreId": 8, "Genre": "Ale", "SubGenre": "Pale Ale" },
+      { "GenreId": 2, "SubGenreId": 9, "Genre": "Ale", "SubGenre": "IPA" },
+      { "GenreId": 2, "SubGenreId": 10, "Genre": "Ale", "SubGenre": "Session IPA" },
+      { "GenreId": 2, "SubGenreId": 11, "Genre": "Ale", "SubGenre": "Hazy IPA" },
+      { "GenreId": 2, "SubGenreId": 12, "Genre": "Ale", "SubGenre": "Brown Ale" },
+      { "GenreId": 2, "SubGenreId": 13, "Genre": "Ale", "SubGenre": "Porter" },
+      { "GenreId": 2, "SubGenreId": 14, "Genre": "Ale", "SubGenre": "Stout" },
+      { "GenreId": 2, "SubGenreId": 15, "Genre": "Ale", "SubGenre": "Barley Wine" },
+      { "GenreId": 2, "SubGenreId": 16, "Genre": "Ale", "SubGenre": "Golden Ale" },
+      { "GenreId": 2, "SubGenreId": 17, "Genre": "Ale", "SubGenre": "Amber Ale" },
+      { "GenreId": 3, "SubGenreId": 18, "Genre": "Frumento", "SubGenre": "Hefeweizen" },
+      { "GenreId": 3, "SubGenreId": 19, "Genre": "Frumento", "SubGenre": "Weizenbock" },
+      { "GenreId": 3, "SubGenreId": 20, "Genre": "Frumento", "SubGenre": "Witbier" },
+      { "GenreId": 3, "SubGenreId": 21, "Genre": "Frumento", "SubGenre": "American Wheat" },
+      { "GenreId": 4, "SubGenreId": 22, "Genre": "Belga", "SubGenre": "Saison" },
+      { "GenreId": 4, "SubGenreId": 23, "Genre": "Belga", "SubGenre": "Tripel" },
+      { "GenreId": 4, "SubGenreId": 24, "Genre": "Belga", "SubGenre": "Dubbel" },
+      { "GenreId": 4, "SubGenreId": 25, "Genre": "Belga", "SubGenre": "Belgian Strong Ale" },
+      { "GenreId": 4, "SubGenreId": 26, "Genre": "Belga", "SubGenre": "Lambic" },
+      { "GenreId": 5, "SubGenreId": 27, "Genre": "Acida", "SubGenre": "Gose" },
+      { "GenreId": 5, "SubGenreId": 28, "Genre": "Acida", "SubGenre": "Berliner Weisse" },
+      { "GenreId": 5, "SubGenreId": 29, "Genre": "Acida", "SubGenre": "Flanders Red" },
+      { "GenreId": 5, "SubGenreId": 30, "Genre": "Acida", "SubGenre": "Fruit Sour" },
+      { "GenreId": 6, "SubGenreId": 31, "Genre": "Altro", "SubGenre": "Fruit Beer" },
+      { "GenreId": 6, "SubGenreId": 32, "Genre": "Altro", "SubGenre": "Smoked Beer" },
+      { "GenreId": 6, "SubGenreId": 33, "Genre": "Altro", "SubGenre": "Herb & Spice" },
+      { "GenreId": 6, "SubGenreId": 34, "Genre": "Altro", "SubGenre": "Other" }
+    ],
+    "pt": [
+      { "GenreId": 1, "SubGenreId": 1, "Genre": "Lager", "SubGenre": "Pilsner" },
+      { "GenreId": 1, "SubGenreId": 2, "Genre": "Lager", "SubGenre": "Helles" },
+      { "GenreId": 1, "SubGenreId": 3, "Genre": "Lager", "SubGenre": "Dunkel" },
+      { "GenreId": 1, "SubGenreId": 4, "Genre": "Lager", "SubGenre": "Schwarzbier" },
+      { "GenreId": 1, "SubGenreId": 5, "Genre": "Lager", "SubGenre": "Bock" },
+      { "GenreId": 1, "SubGenreId": 6, "Genre": "Lager", "SubGenre": "Märzen" },
+      { "GenreId": 1, "SubGenreId": 7, "Genre": "Lager", "SubGenre": "American Lager" },
+      { "GenreId": 2, "SubGenreId": 8, "Genre": "Ale", "SubGenre": "Pale Ale" },
+      { "GenreId": 2, "SubGenreId": 9, "Genre": "Ale", "SubGenre": "IPA" },
+      { "GenreId": 2, "SubGenreId": 10, "Genre": "Ale", "SubGenre": "Session IPA" },
+      { "GenreId": 2, "SubGenreId": 11, "Genre": "Ale", "SubGenre": "Hazy IPA" },
+      { "GenreId": 2, "SubGenreId": 12, "Genre": "Ale", "SubGenre": "Brown Ale" },
+      { "GenreId": 2, "SubGenreId": 13, "Genre": "Ale", "SubGenre": "Porter" },
+      { "GenreId": 2, "SubGenreId": 14, "Genre": "Ale", "SubGenre": "Stout" },
+      { "GenreId": 2, "SubGenreId": 15, "Genre": "Ale", "SubGenre": "Barley Wine" },
+      { "GenreId": 2, "SubGenreId": 16, "Genre": "Ale", "SubGenre": "Golden Ale" },
+      { "GenreId": 2, "SubGenreId": 17, "Genre": "Ale", "SubGenre": "Amber Ale" },
+      { "GenreId": 3, "SubGenreId": 18, "Genre": "Trigo", "SubGenre": "Hefeweizen" },
+      { "GenreId": 3, "SubGenreId": 19, "Genre": "Trigo", "SubGenre": "Weizenbock" },
+      { "GenreId": 3, "SubGenreId": 20, "Genre": "Trigo", "SubGenre": "Witbier" },
+      { "GenreId": 3, "SubGenreId": 21, "Genre": "Trigo", "SubGenre": "American Wheat" },
+      { "GenreId": 4, "SubGenreId": 22, "Genre": "Belga", "SubGenre": "Saison" },
+      { "GenreId": 4, "SubGenreId": 23, "Genre": "Belga", "SubGenre": "Tripel" },
+      { "GenreId": 4, "SubGenreId": 24, "Genre": "Belga", "SubGenre": "Dubbel" },
+      { "GenreId": 4, "SubGenreId": 25, "Genre": "Belga", "SubGenre": "Belgian Strong Ale" },
+      { "GenreId": 4, "SubGenreId": 26, "Genre": "Belga", "SubGenre": "Lambic" },
+      { "GenreId": 5, "SubGenreId": 27, "Genre": "Azeda", "SubGenre": "Gose" },
+      { "GenreId": 5, "SubGenreId": 28, "Genre": "Azeda", "SubGenre": "Berliner Weisse" },
+      { "GenreId": 5, "SubGenreId": 29, "Genre": "Azeda", "SubGenre": "Flanders Red" },
+      { "GenreId": 5, "SubGenreId": 30, "Genre": "Azeda", "SubGenre": "Fruit Sour" },
+      { "GenreId": 6, "SubGenreId": 31, "Genre": "Outro", "SubGenre": "Fruit Beer" },
+      { "GenreId": 6, "SubGenreId": 32, "Genre": "Outro", "SubGenre": "Smoked Beer" },
+      { "GenreId": 6, "SubGenreId": 33, "Genre": "Outro", "SubGenre": "Herb & Spice" },
+      { "GenreId": 6, "SubGenreId": 34, "Genre": "Outro", "SubGenre": "Other" }
+    ],
+    "ko": [
+      { "GenreId": 1, "SubGenreId": 1, "Genre": "라거", "SubGenre": "필스너" },
+      { "GenreId": 1, "SubGenreId": 2, "Genre": "라거", "SubGenre": "헬레스" },
+      { "GenreId": 1, "SubGenreId": 3, "Genre": "라거", "SubGenre": "둔켈" },
+      { "GenreId": 1, "SubGenreId": 4, "Genre": "라거", "SubGenre": "슈바르츠" },
+      { "GenreId": 1, "SubGenreId": 5, "Genre": "라거", "SubGenre": "복" },
+      { "GenreId": 1, "SubGenreId": 6, "Genre": "라거", "SubGenre": "메르첸" },
+      { "GenreId": 1, "SubGenreId": 7, "Genre": "라거", "SubGenre": "아메리칸 라거" },
+      { "GenreId": 2, "SubGenreId": 8, "Genre": "에일", "SubGenre": "페일 에일" },
+      { "GenreId": 2, "SubGenreId": 9, "Genre": "에일", "SubGenre": "IPA" },
+      { "GenreId": 2, "SubGenreId": 10, "Genre": "에일", "SubGenre": "세션 IPA" },
+      { "GenreId": 2, "SubGenreId": 11, "Genre": "에일", "SubGenre": "헤이지 IPA" },
+      { "GenreId": 2, "SubGenreId": 12, "Genre": "에일", "SubGenre": "브라운 에일" },
+      { "GenreId": 2, "SubGenreId": 13, "Genre": "에일", "SubGenre": "포터" },
+      { "GenreId": 2, "SubGenreId": 14, "Genre": "에일", "SubGenre": "스타우트" },
+      { "GenreId": 2, "SubGenreId": 15, "Genre": "에일", "SubGenre": "발리 와인" },
+      { "GenreId": 2, "SubGenreId": 16, "Genre": "에일", "SubGenre": "골든 에일" },
+      { "GenreId": 2, "SubGenreId": 17, "Genre": "에일", "SubGenre": "앰버 에일" },
+      { "GenreId": 3, "SubGenreId": 18, "Genre": "밀맥주", "SubGenre": "헤페바이젠" },
+      { "GenreId": 3, "SubGenreId": 19, "Genre": "밀맥주", "SubGenre": "바이젠복" },
+      { "GenreId": 3, "SubGenreId": 20, "Genre": "밀맥주", "SubGenre": "윗비어" },
+      { "GenreId": 3, "SubGenreId": 21, "Genre": "밀맥주", "SubGenre": "아메리칸 윗" },
+      { "GenreId": 4, "SubGenreId": 22, "Genre": "벨기에", "SubGenre": "세종" },
+      { "GenreId": 4, "SubGenreId": 23, "Genre": "벨기에", "SubGenre": "트리펠" },
+      { "GenreId": 4, "SubGenreId": 24, "Genre": "벨기에", "SubGenre": "두벨" },
+      { "GenreId": 4, "SubGenreId": 25, "Genre": "벨기에", "SubGenre": "벨지안 스트롱" },
+      { "GenreId": 4, "SubGenreId": 26, "Genre": "벨기에", "SubGenre": "람빅" },
+      { "GenreId": 5, "SubGenreId": 27, "Genre": "사워", "SubGenre": "고제" },
+      { "GenreId": 5, "SubGenreId": 28, "Genre": "사워", "SubGenre": "베를리너 바이세" },
+      { "GenreId": 5, "SubGenreId": 29, "Genre": "사워", "SubGenre": "플랜더스 레드" },
+      { "GenreId": 5, "SubGenreId": 30, "Genre": "사워", "SubGenre": "프루트 사워" },
+      { "GenreId": 6, "SubGenreId": 31, "Genre": "기타", "SubGenre": "프루트 비어" },
+      { "GenreId": 6, "SubGenreId": 32, "Genre": "기타", "SubGenre": "스모크 비어" },
+      { "GenreId": 6, "SubGenreId": 33, "Genre": "기타", "SubGenre": "허브 & 스파이스" },
+      { "GenreId": 6, "SubGenreId": 34, "Genre": "기타", "SubGenre": "기타" }
+    ],
+    "zh-Hans": [
+      { "GenreId": 1, "SubGenreId": 1, "Genre": "拉格", "SubGenre": "皮尔森" },
+      { "GenreId": 1, "SubGenreId": 2, "Genre": "拉格", "SubGenre": "淡色拉格" },
+      { "GenreId": 1, "SubGenreId": 3, "Genre": "拉格", "SubGenre": "黑拉格" },
+      { "GenreId": 1, "SubGenreId": 4, "Genre": "拉格", "SubGenre": "黑啤" },
+      { "GenreId": 1, "SubGenreId": 5, "Genre": "拉格", "SubGenre": "博克" },
+      { "GenreId": 1, "SubGenreId": 6, "Genre": "拉格", "SubGenre": "三月啤" },
+      { "GenreId": 1, "SubGenreId": 7, "Genre": "拉格", "SubGenre": "美式拉格" },
+      { "GenreId": 2, "SubGenreId": 8, "Genre": "艾尔", "SubGenre": "淡色艾尔" },
+      { "GenreId": 2, "SubGenreId": 9, "Genre": "艾尔", "SubGenre": "IPA" },
+      { "GenreId": 2, "SubGenreId": 10, "Genre": "艾尔", "SubGenre": "低度IPA" },
+      { "GenreId": 2, "SubGenreId": 11, "Genre": "艾尔", "SubGenre": "浑浊IPA" },
+      { "GenreId": 2, "SubGenreId": 12, "Genre": "艾尔", "SubGenre": "棕色艾尔" },
+      { "GenreId": 2, "SubGenreId": 13, "Genre": "艾尔", "SubGenre": "波特" },
+      { "GenreId": 2, "SubGenreId": 14, "Genre": "艾尔", "SubGenre": "世涛" },
+      { "GenreId": 2, "SubGenreId": 15, "Genre": "艾尔", "SubGenre": "大麦酒" },
+      { "GenreId": 2, "SubGenreId": 16, "Genre": "艾尔", "SubGenre": "金色艾尔" },
+      { "GenreId": 2, "SubGenreId": 17, "Genre": "艾尔", "SubGenre": "琥珀艾尔" },
+      { "GenreId": 3, "SubGenreId": 18, "Genre": "小麦", "SubGenre": "酵母小麦" },
+      { "GenreId": 3, "SubGenreId": 19, "Genre": "小麦", "SubGenre": "小麦博克" },
+      { "GenreId": 3, "SubGenreId": 20, "Genre": "小麦", "SubGenre": "比利时白啤" },
+      { "GenreId": 3, "SubGenreId": 21, "Genre": "小麦", "SubGenre": "美式小麦" },
+      { "GenreId": 4, "SubGenreId": 22, "Genre": "比利时", "SubGenre": "季节啤" },
+      { "GenreId": 4, "SubGenreId": 23, "Genre": "比利时", "SubGenre": "三料" },
+      { "GenreId": 4, "SubGenreId": 24, "Genre": "比利时", "SubGenre": "双料" },
+      { "GenreId": 4, "SubGenreId": 25, "Genre": "比利时", "SubGenre": "比利时烈性艾尔" },
+      { "GenreId": 4, "SubGenreId": 26, "Genre": "比利时", "SubGenre": "兰比克" },
+      { "GenreId": 5, "SubGenreId": 27, "Genre": "酸啤", "SubGenre": "古斯" },
+      { "GenreId": 5, "SubGenreId": 28, "Genre": "酸啤", "SubGenre": "柏林酸小麦" },
+      { "GenreId": 5, "SubGenreId": 29, "Genre": "酸啤", "SubGenre": "法兰德斯红" },
+      { "GenreId": 5, "SubGenreId": 30, "Genre": "酸啤", "SubGenre": "果味酸啤" },
+      { "GenreId": 6, "SubGenreId": 31, "Genre": "其他", "SubGenre": "果味啤酒" },
+      { "GenreId": 6, "SubGenreId": 32, "Genre": "其他", "SubGenre": "烟熏啤酒" },
+      { "GenreId": 6, "SubGenreId": 33, "Genre": "其他", "SubGenre": "香草香料" },
+      { "GenreId": 6, "SubGenreId": 34, "Genre": "其他", "SubGenre": "其他" }
+    ],
+    "zh-Hant": [
+      { "GenreId": 1, "SubGenreId": 1, "Genre": "拉格", "SubGenre": "皮爾森" },
+      { "GenreId": 1, "SubGenreId": 2, "Genre": "拉格", "SubGenre": "淡色拉格" },
+      { "GenreId": 1, "SubGenreId": 3, "Genre": "拉格", "SubGenre": "黑拉格" },
+      { "GenreId": 1, "SubGenreId": 4, "Genre": "拉格", "SubGenre": "黑啤" },
+      { "GenreId": 1, "SubGenreId": 5, "Genre": "拉格", "SubGenre": "博克" },
+      { "GenreId": 1, "SubGenreId": 6, "Genre": "拉格", "SubGenre": "三月啤" },
+      { "GenreId": 1, "SubGenreId": 7, "Genre": "拉格", "SubGenre": "美式拉格" },
+      { "GenreId": 2, "SubGenreId": 8, "Genre": "艾爾", "SubGenre": "淡色艾爾" },
+      { "GenreId": 2, "SubGenreId": 9, "Genre": "艾爾", "SubGenre": "IPA" },
+      { "GenreId": 2, "SubGenreId": 10, "Genre": "艾爾", "SubGenre": "低度IPA" },
+      { "GenreId": 2, "SubGenreId": 11, "Genre": "艾爾", "SubGenre": "渾濁IPA" },
+      { "GenreId": 2, "SubGenreId": 12, "Genre": "艾爾", "SubGenre": "棕色艾爾" },
+      { "GenreId": 2, "SubGenreId": 13, "Genre": "艾爾", "SubGenre": "波特" },
+      { "GenreId": 2, "SubGenreId": 14, "Genre": "艾爾", "SubGenre": "司陶特" },
+      { "GenreId": 2, "SubGenreId": 15, "Genre": "艾爾", "SubGenre": "大麥酒" },
+      { "GenreId": 2, "SubGenreId": 16, "Genre": "艾爾", "SubGenre": "金色艾爾" },
+      { "GenreId": 2, "SubGenreId": 17, "Genre": "艾爾", "SubGenre": "琥珀艾爾" },
+      { "GenreId": 3, "SubGenreId": 18, "Genre": "小麥", "SubGenre": "酵母小麥" },
+      { "GenreId": 3, "SubGenreId": 19, "Genre": "小麥", "SubGenre": "小麥博克" },
+      { "GenreId": 3, "SubGenreId": 20, "Genre": "小麥", "SubGenre": "比利時白啤" },
+      { "GenreId": 3, "SubGenreId": 21, "Genre": "小麥", "SubGenre": "美式小麥" },
+      { "GenreId": 4, "SubGenreId": 22, "Genre": "比利時", "SubGenre": "季節啤" },
+      { "GenreId": 4, "SubGenreId": 23, "Genre": "比利時", "SubGenre": "三料" },
+      { "GenreId": 4, "SubGenreId": 24, "Genre": "比利時", "SubGenre": "雙料" },
+      { "GenreId": 4, "SubGenreId": 25, "Genre": "比利時", "SubGenre": "比利時烈性艾爾" },
+      { "GenreId": 4, "SubGenreId": 26, "Genre": "比利時", "SubGenre": "蘭比克" },
+      { "GenreId": 5, "SubGenreId": 27, "Genre": "酸啤", "SubGenre": "古斯" },
+      { "GenreId": 5, "SubGenreId": 28, "Genre": "酸啤", "SubGenre": "柏林酸小麥" },
+      { "GenreId": 5, "SubGenreId": 29, "Genre": "酸啤", "SubGenre": "法蘭德斯紅" },
+      { "GenreId": 5, "SubGenreId": 30, "Genre": "酸啤", "SubGenre": "果味酸啤" },
+      { "GenreId": 6, "SubGenreId": 31, "Genre": "其他", "SubGenre": "果味啤酒" },
+      { "GenreId": 6, "SubGenreId": 32, "Genre": "其他", "SubGenre": "煙燻啤酒" },
+      { "GenreId": 6, "SubGenreId": 33, "Genre": "其他", "SubGenre": "香草香料" },
+      { "GenreId": 6, "SubGenreId": 34, "Genre": "其他", "SubGenre": "其他" }
+    ],
+    "nl": [
+      { "GenreId": 1, "SubGenreId": 1, "Genre": "Lager", "SubGenre": "Pilsner" },
+      { "GenreId": 1, "SubGenreId": 2, "Genre": "Lager", "SubGenre": "Helles" },
+      { "GenreId": 1, "SubGenreId": 3, "Genre": "Lager", "SubGenre": "Dunkel" },
+      { "GenreId": 1, "SubGenreId": 4, "Genre": "Lager", "SubGenre": "Schwarzbier" },
+      { "GenreId": 1, "SubGenreId": 5, "Genre": "Lager", "SubGenre": "Bock" },
+      { "GenreId": 1, "SubGenreId": 6, "Genre": "Lager", "SubGenre": "Märzen" },
+      { "GenreId": 1, "SubGenreId": 7, "Genre": "Lager", "SubGenre": "American Lager" },
+      { "GenreId": 2, "SubGenreId": 8, "Genre": "Ale", "SubGenre": "Pale Ale" },
+      { "GenreId": 2, "SubGenreId": 9, "Genre": "Ale", "SubGenre": "IPA" },
+      { "GenreId": 2, "SubGenreId": 10, "Genre": "Ale", "SubGenre": "Session IPA" },
+      { "GenreId": 2, "SubGenreId": 11, "Genre": "Ale", "SubGenre": "Hazy IPA" },
+      { "GenreId": 2, "SubGenreId": 12, "Genre": "Ale", "SubGenre": "Brown Ale" },
+      { "GenreId": 2, "SubGenreId": 13, "Genre": "Ale", "SubGenre": "Porter" },
+      { "GenreId": 2, "SubGenreId": 14, "Genre": "Ale", "SubGenre": "Stout" },
+      { "GenreId": 2, "SubGenreId": 15, "Genre": "Ale", "SubGenre": "Barley Wine" },
+      { "GenreId": 2, "SubGenreId": 16, "Genre": "Ale", "SubGenre": "Golden Ale" },
+      { "GenreId": 2, "SubGenreId": 17, "Genre": "Ale", "SubGenre": "Amber Ale" },
+      { "GenreId": 3, "SubGenreId": 18, "Genre": "Tarwe", "SubGenre": "Hefeweizen" },
+      { "GenreId": 3, "SubGenreId": 19, "Genre": "Tarwe", "SubGenre": "Weizenbock" },
+      { "GenreId": 3, "SubGenreId": 20, "Genre": "Tarwe", "SubGenre": "Witbier" },
+      { "GenreId": 3, "SubGenreId": 21, "Genre": "Tarwe", "SubGenre": "American Wheat" },
+      { "GenreId": 4, "SubGenreId": 22, "Genre": "Belgisch", "SubGenre": "Saison" },
+      { "GenreId": 4, "SubGenreId": 23, "Genre": "Belgisch", "SubGenre": "Tripel" },
+      { "GenreId": 4, "SubGenreId": 24, "Genre": "Belgisch", "SubGenre": "Dubbel" },
+      { "GenreId": 4, "SubGenreId": 25, "Genre": "Belgisch", "SubGenre": "Belgian Strong Ale" },
+      { "GenreId": 4, "SubGenreId": 26, "Genre": "Belgisch", "SubGenre": "Lambic" },
+      { "GenreId": 5, "SubGenreId": 27, "Genre": "Zuur", "SubGenre": "Gose" },
+      { "GenreId": 5, "SubGenreId": 28, "Genre": "Zuur", "SubGenre": "Berliner Weisse" },
+      { "GenreId": 5, "SubGenreId": 29, "Genre": "Zuur", "SubGenre": "Flanders Red" },
+      { "GenreId": 5, "SubGenreId": 30, "Genre": "Zuur", "SubGenre": "Fruit Sour" },
+      { "GenreId": 6, "SubGenreId": 31, "Genre": "Overig", "SubGenre": "Fruit Beer" },
+      { "GenreId": 6, "SubGenreId": 32, "Genre": "Overig", "SubGenre": "Smoked Beer" },
+      { "GenreId": 6, "SubGenreId": 33, "Genre": "Overig", "SubGenre": "Herb & Spice" },
+      { "GenreId": 6, "SubGenreId": 34, "Genre": "Overig", "SubGenre": "Other" }
+    ],
+    "ru": [
+      { "GenreId": 1, "SubGenreId": 1, "Genre": "Лагер", "SubGenre": "Пилснер" },
+      { "GenreId": 1, "SubGenreId": 2, "Genre": "Лагер", "SubGenre": "Хеллес" },
+      { "GenreId": 1, "SubGenreId": 3, "Genre": "Лагер", "SubGenre": "Дункель" },
+      { "GenreId": 1, "SubGenreId": 4, "Genre": "Лагер", "SubGenre": "Шварцбир" },
+      { "GenreId": 1, "SubGenreId": 5, "Genre": "Лагер", "SubGenre": "Бок" },
+      { "GenreId": 1, "SubGenreId": 6, "Genre": "Лагер", "SubGenre": "Мерцен" },
+      { "GenreId": 1, "SubGenreId": 7, "Genre": "Лагер", "SubGenre": "Американский лагер" },
+      { "GenreId": 2, "SubGenreId": 8, "Genre": "Эль", "SubGenre": "Пейл-эль" },
+      { "GenreId": 2, "SubGenreId": 9, "Genre": "Эль", "SubGenre": "ИПА" },
+      { "GenreId": 2, "SubGenreId": 10, "Genre": "Эль", "SubGenre": "Сешн ИПА" },
+      { "GenreId": 2, "SubGenreId": 11, "Genre": "Эль", "SubGenre": "Мутный ИПА" },
+      { "GenreId": 2, "SubGenreId": 12, "Genre": "Эль", "SubGenre": "Браун-эль" },
+      { "GenreId": 2, "SubGenreId": 13, "Genre": "Эль", "SubGenre": "Портер" },
+      { "GenreId": 2, "SubGenreId": 14, "Genre": "Эль", "SubGenre": "Стаут" },
+      { "GenreId": 2, "SubGenreId": 15, "Genre": "Эль", "SubGenre": "Барливайн" },
+      { "GenreId": 2, "SubGenreId": 16, "Genre": "Эль", "SubGenre": "Голден-эль" },
+      { "GenreId": 2, "SubGenreId": 17, "Genre": "Эль", "SubGenre": "Эмбер-эль" },
+      { "GenreId": 3, "SubGenreId": 18, "Genre": "Пшеничное", "SubGenre": "Хефевайцен" },
+      { "GenreId": 3, "SubGenreId": 19, "Genre": "Пшеничное", "SubGenre": "Вайценбок" },
+      { "GenreId": 3, "SubGenreId": 20, "Genre": "Пшеничное", "SubGenre": "Витбир" },
+      { "GenreId": 3, "SubGenreId": 21, "Genre": "Пшеничное", "SubGenre": "Американское пшеничное" },
+      { "GenreId": 4, "SubGenreId": 22, "Genre": "Бельгийское", "SubGenre": "Сезон" },
+      { "GenreId": 4, "SubGenreId": 23, "Genre": "Бельгийское", "SubGenre": "Трипель" },
+      { "GenreId": 4, "SubGenreId": 24, "Genre": "Бельгийское", "SubGenre": "Дюбель" },
+      { "GenreId": 4, "SubGenreId": 25, "Genre": "Бельгийское", "SubGenre": "Бельгийский крепкий эль" },
+      { "GenreId": 4, "SubGenreId": 26, "Genre": "Бельгийское", "SubGenre": "Ламбик" },
+      { "GenreId": 5, "SubGenreId": 27, "Genre": "Кислое", "SubGenre": "Гозе" },
+      { "GenreId": 5, "SubGenreId": 28, "Genre": "Кислое", "SubGenre": "Берлинер вайссе" },
+      { "GenreId": 5, "SubGenreId": 29, "Genre": "Кислое", "SubGenre": "Фландрское красное" },
+      { "GenreId": 5, "SubGenreId": 30, "Genre": "Кислое", "SubGenre": "Фруктовое кислое" },
+      { "GenreId": 6, "SubGenreId": 31, "Genre": "Другое", "SubGenre": "Фруктовое пиво" },
+      { "GenreId": 6, "SubGenreId": 32, "Genre": "Другое", "SubGenre": "Копчёное пиво" },
+      { "GenreId": 6, "SubGenreId": 33, "Genre": "Другое", "SubGenre": "Травы и специи" },
+      { "GenreId": 6, "SubGenreId": 34, "Genre": "Другое", "SubGenre": "Другое" }
+    ]
+  },
+  "budgets": {
+    "ja": [
+      "選択してください",
+      "～1000円",
+      "～2000円",
+      "～3000円",
+      "～5000円",
+      "～10000円",
+      "10000円以上"
+    ],
+    "en": [
+      "Please select.",
+      "-- $10",
+      "-- $20",
+      "-- $30",
+      "-- $50",
+      "-- $100",
+      "$100 --"
+    ],
+    "de": [
+      "Bitte wählen",
+      "Bis 10 €",
+      "Bis 20 €",
+      "Bis 30 €",
+      "Bis 50 €",
+      "Bis 100 €",
+      "Über 100 €"
+    ],
+    "fr": [
+      "Veuillez sélectionner",
+      "Jusqu'à 10 €",
+      "Jusqu'à 20 €",
+      "Jusqu'à 30 €",
+      "Jusqu'à 50 €",
+      "Jusqu'à 100 €",
+      "Plus de 100 €"
+    ],
+    "es": [
+      "Seleccione",
+      "Hasta 10 €",
+      "Hasta 20 €",
+      "Hasta 30 €",
+      "Hasta 50 €",
+      "Hasta 100 €",
+      "Más de 100 €"
+    ],
+    "it": [
+      "Seleziona",
+      "Fino a 10 €",
+      "Fino a 20 €",
+      "Fino a 30 €",
+      "Fino a 50 €",
+      "Fino a 100 €",
+      "Oltre 100 €"
+    ],
+    "pt": [
+      "Selecione",
+      "Até 10 €",
+      "Até 20 €",
+      "Até 30 €",
+      "Até 50 €",
+      "Até 100 €",
+      "Mais de 100 €"
+    ],
+    "ko": [
+      "선택하세요",
+      "10€ 이하",
+      "20€ 이하",
+      "30€ 이하",
+      "50€ 이하",
+      "100€ 이하",
+      "100€ 이상"
+    ],
+    "zh-Hans": [
+      "请选择",
+      "10欧元以下",
+      "20欧元以下",
+      "30欧元以下",
+      "50欧元以下",
+      "100欧元以下",
+      "100欧元以上"
+    ],
+    "zh-Hant": [
+      "請選擇",
+      "10歐元以下",
+      "20歐元以下",
+      "30歐元以下",
+      "50歐元以下",
+      "100歐元以下",
+      "100歐元以上"
+    ],
+    "nl": [
+      "Selecteer",
+      "Tot 10 €",
+      "Tot 20 €",
+      "Tot 30 €",
+      "Tot 50 €",
+      "Tot 100 €",
+      "Meer dan 100 €"
+    ],
+    "ru": [
+      "Выберите",
+      "До 10 €",
+      "До 20 €",
+      "До 30 €",
+      "До 50 €",
+      "До 100 €",
+      "Более 100 €"
+    ]
+  },
+  "restaurants": {
+    "ja": [
+      "クラフトビール店",
+      "レストラン",
+      "自宅で乾杯"
+    ],
+    "en": [
+      "Craft Beer Bar",
+      "Restaurant",
+      "Cheers at Home"
+    ],
+    "de": [
+      "Craft-Beer-Bar",
+      "Restaurant",
+      "Anstoßen zu Hause"
+    ],
+    "fr": [
+      "Bar à bières artisanales",
+      "Restaurant",
+      "Trinquer à la maison"
+    ],
+    "es": [
+      "Bar de cerveza artesanal",
+      "Restaurante",
+      "Brindis en casa"
+    ],
+    "it": [
+      "Birreria artigianale",
+      "Ristorante",
+      "Brindisi a casa"
+    ],
+    "pt": [
+      "Bar de cerveja artesanal",
+      "Restaurante",
+      "Brinde em casa"
+    ],
+    "ko": [
+      "크래프트 맥주 바",
+      "레스토랑",
+      "집에서 건배"
+    ],
+    "zh-Hans": [
+      "精酿啤酒吧",
+      "餐厅",
+      "在家干杯"
+    ],
+    "zh-Hant": [
+      "精釀啤酒吧",
+      "餐廳",
+      "在家乾杯"
+    ],
+    "nl": [
+      "Craftbierbar",
+      "Restaurant",
+      "Proosten thuis"
+    ],
+    "ru": [
+      "Крафтовый бар",
+      "Ресторан",
+      "Тост дома"
+    ]
+  }
+}
+</script>
+
+<script>
+"use strict";
+const MASTER = (()=>{ try{ return JSON.parse(document.getElementById('masterData').textContent); }catch(e){ console.error('master parse',e); return {genres:{},restaurants:{},budgets:{}}; } })();
+
+/* ===== 多言語UI文字列 ===== */
+const LANGS = [
+  ['ja','日本語'],['en','English'],['de','Deutsch'],['fr','Français'],['es','Español'],
+  ['it','Italiano'],['ko','한국어'],['nl','Nederlands'],['pt','Português'],['ru','Русский'],
+  ['zh-Hans','简体中文'],['zh-Hant','繁體中文']
+];
+const I18N = {
+  ja:{backupFile:'バックアップファイル(.dbp)',selectFile:'ファイル選択',notSelected:'未選択',password:'パスワード',open:'開く',date:'日付',restaurantName:'店名',diningType:'種別',recommend:'おすすめ度',genre:'ジャンル',subGenre:'サブジャンル',budget:'予算',address:'住所',landmark:'場所情報',homePage:'ホームページ',phone:'電話番号',memo:'メモ',back:'戻る',next:'次へ',photo:'写真',exportPhoto:'この写真を書き出す',decrypting:'復号中…',reading:'データ読取中…',loaded:'読み込み成功（{n} 件）。',noRecords:'レコードがありません。',fail:'失敗: パスワード誤りまたはファイル破損の可能性。',needFile:'ファイルを選んでください。',needPassword:'パスワードを入力してください。',hint:'写真: 左右スワイプで切替。写真を右クリックで書き出し。項目は閲覧専用です。'},
+  en:{backupFile:'Backup file (.dbp)',selectFile:'Select File',notSelected:'Not selected',password:'Password',open:'Open',date:'Date',restaurantName:'Restaurant Name',diningType:'Type',recommend:'Rating',genre:'Genre',subGenre:'Sub-genre',budget:'Budget',address:'Address',landmark:'Location',homePage:'Home Page',phone:'Phone',memo:'Memo',back:'Back',next:'Next',photo:'Photo',exportPhoto:'Export this photo',decrypting:'Decrypting…',reading:'Reading data…',loaded:'Loaded {n} record(s).',noRecords:'No records.',fail:'Failed: wrong password or corrupted file.',needFile:'Please choose a file.',needPassword:'Please enter the password.',hint:'Photo: swipe left/right. Right-click a photo to export. All fields are read-only.'},
+  de:{backupFile:'Sicherungsdatei (.dbp)',selectFile:'Datei wählen',notSelected:'Nicht gewählt',password:'Passwort',open:'Öffnen',date:'Datum',restaurantName:'Restaurantname',diningType:'Art',recommend:'Bewertung',genre:'Genre',subGenre:'Untergenre',budget:'Budget',address:'Adresse',landmark:'Ort',homePage:'Webseite',phone:'Telefon',memo:'Notiz',back:'Zurück',next:'Weiter',photo:'Foto',exportPhoto:'Dieses Foto exportieren',decrypting:'Entschlüsseln…',reading:'Daten werden gelesen…',loaded:'{n} Eintrag/Einträge geladen.',noRecords:'Keine Einträge.',fail:'Fehler: falsches Passwort oder beschädigte Datei.',needFile:'Bitte eine Datei wählen.',needPassword:'Bitte das Passwort eingeben.',hint:'Foto: nach links/rechts wischen. Rechtsklick zum Exportieren. Alle Felder sind schreibgeschützt.'},
+  fr:{backupFile:'Fichier de sauvegarde (.dbp)',selectFile:'Choisir un fichier',notSelected:'Non sélectionné',password:'Mot de passe',open:'Ouvrir',date:'Date',restaurantName:'Nom du restaurant',diningType:'Type',recommend:'Note',genre:'Genre',subGenre:'Sous-genre',budget:'Budget',address:'Adresse',landmark:'Lieu',homePage:'Site web',phone:'Téléphone',memo:'Mémo',back:'Précédent',next:'Suivant',photo:'Photo',exportPhoto:'Exporter cette photo',decrypting:'Déchiffrement…',reading:'Lecture des données…',loaded:'{n} enregistrement(s) chargé(s).',noRecords:'Aucun enregistrement.',fail:'Échec : mot de passe incorrect ou fichier corrompu.',needFile:'Veuillez choisir un fichier.',needPassword:'Veuillez saisir le mot de passe.',hint:'Photo : balayez à gauche/droite. Clic droit pour exporter. Tous les champs sont en lecture seule.'},
+  es:{backupFile:'Archivo de copia (.dbp)',selectFile:'Seleccionar archivo',notSelected:'No seleccionado',password:'Contraseña',open:'Abrir',date:'Fecha',restaurantName:'Nombre del restaurante',diningType:'Tipo',recommend:'Valoración',genre:'Género',subGenre:'Subgénero',budget:'Presupuesto',address:'Dirección',landmark:'Ubicación',homePage:'Página web',phone:'Teléfono',memo:'Nota',back:'Atrás',next:'Siguiente',photo:'Foto',exportPhoto:'Exportar esta foto',decrypting:'Descifrando…',reading:'Leyendo datos…',loaded:'{n} registro(s) cargado(s).',noRecords:'Sin registros.',fail:'Error: contraseña incorrecta o archivo dañado.',needFile:'Elija un archivo.',needPassword:'Introduzca la contraseña.',hint:'Foto: deslice izquierda/derecha. Clic derecho para exportar. Todos los campos son de solo lectura.'},
+  it:{backupFile:'File di backup (.dbp)',selectFile:'Seleziona file',notSelected:'Non selezionato',password:'Password',open:'Apri',date:'Data',restaurantName:'Nome ristorante',diningType:'Tipo',recommend:'Valutazione',genre:'Genere',subGenre:'Sottogenere',budget:'Budget',address:'Indirizzo',landmark:'Luogo',homePage:'Sito web',phone:'Telefono',memo:'Nota',back:'Indietro',next:'Avanti',photo:'Foto',exportPhoto:'Esporta questa foto',decrypting:'Decifratura…',reading:'Lettura dati…',loaded:'{n} record caricati.',noRecords:'Nessun record.',fail:'Errore: password errata o file danneggiato.',needFile:'Seleziona un file.',needPassword:'Inserisci la password.',hint:'Foto: scorri a sinistra/destra. Clic destro per esportare. Tutti i campi sono di sola lettura.'},
+  ko:{backupFile:'백업 파일 (.dbp)',selectFile:'파일 선택',notSelected:'선택 안 함',password:'비밀번호',open:'열기',date:'날짜',restaurantName:'가게 이름',diningType:'유형',recommend:'추천도',genre:'장르',subGenre:'세부 장르',budget:'예산',address:'주소',landmark:'위치',homePage:'홈페이지',phone:'전화번호',memo:'메모',back:'이전',next:'다음',photo:'사진',exportPhoto:'이 사진 내보내기',decrypting:'복호화 중…',reading:'데이터 읽는 중…',loaded:'{n}건 불러왔습니다.',noRecords:'기록이 없습니다.',fail:'실패: 비밀번호 오류 또는 파일 손상.',needFile:'파일을 선택하세요.',needPassword:'비밀번호를 입력하세요.',hint:'사진: 좌우로 스와이프. 사진 우클릭으로 내보내기. 모든 항목은 읽기 전용입니다.'},
+  nl:{backupFile:'Back-upbestand (.dbp)',selectFile:'Bestand kiezen',notSelected:'Niet gekozen',password:'Wachtwoord',open:'Openen',date:'Datum',restaurantName:'Restaurantnaam',diningType:'Type',recommend:'Beoordeling',genre:'Genre',subGenre:'Subgenre',budget:'Budget',address:'Adres',landmark:'Locatie',homePage:'Website',phone:'Telefoon',memo:'Notitie',back:'Terug',next:'Volgende',photo:'Foto',exportPhoto:'Deze foto exporteren',decrypting:'Ontsleutelen…',reading:'Gegevens lezen…',loaded:'{n} record(s) geladen.',noRecords:'Geen records.',fail:'Mislukt: verkeerd wachtwoord of beschadigd bestand.',needFile:'Kies een bestand.',needPassword:'Voer het wachtwoord in.',hint:'Foto: veeg links/rechts. Rechterklik om te exporteren. Alle velden zijn alleen-lezen.'},
+  pt:{backupFile:'Arquivo de backup (.dbp)',selectFile:'Selecionar arquivo',notSelected:'Não selecionado',password:'Senha',open:'Abrir',date:'Data',restaurantName:'Nome do restaurante',diningType:'Tipo',recommend:'Avaliação',genre:'Gênero',subGenre:'Subgênero',budget:'Orçamento',address:'Endereço',landmark:'Local',homePage:'Site',phone:'Telefone',memo:'Memo',back:'Voltar',next:'Próximo',photo:'Foto',exportPhoto:'Exportar esta foto',decrypting:'Descriptografando…',reading:'Lendo dados…',loaded:'{n} registro(s) carregado(s).',noRecords:'Sem registros.',fail:'Falha: senha incorreta ou arquivo corrompido.',needFile:'Escolha um arquivo.',needPassword:'Digite a senha.',hint:'Foto: deslize para a esquerda/direita. Clique com o botão direito para exportar. Todos os campos são somente leitura.'},
+  ru:{backupFile:'Файл резервной копии (.dbp)',selectFile:'Выбрать файл',notSelected:'Не выбрано',password:'Пароль',open:'Открыть',date:'Дата',restaurantName:'Название ресторана',diningType:'Тип',recommend:'Оценка',genre:'Жанр',subGenre:'Поджанр',budget:'Бюджет',address:'Адрес',landmark:'Место',homePage:'Веб-сайт',phone:'Телефон',memo:'Заметка',back:'Назад',next:'Далее',photo:'Фото',exportPhoto:'Экспортировать это фото',decrypting:'Расшифровка…',reading:'Чтение данных…',loaded:'Загружено записей: {n}.',noRecords:'Нет записей.',fail:'Ошибка: неверный пароль или повреждённый файл.',needFile:'Выберите файл.',needPassword:'Введите пароль.',hint:'Фото: смахните влево/вправо. Правый клик — экспорт. Все поля только для чтения.'},
+  'zh-Hans':{backupFile:'备份文件 (.dbp)',selectFile:'选择文件',notSelected:'未选择',password:'密码',open:'打开',date:'日期',restaurantName:'店名',diningType:'类型',recommend:'推荐度',genre:'类别',subGenre:'子类别',budget:'预算',address:'地址',landmark:'位置',homePage:'主页',phone:'电话',memo:'备注',back:'上一条',next:'下一条',photo:'照片',exportPhoto:'导出此照片',decrypting:'解密中…',reading:'读取数据中…',loaded:'已加载 {n} 条记录。',noRecords:'没有记录。',fail:'失败：密码错误或文件损坏。',needFile:'请选择文件。',needPassword:'请输入密码。',hint:'照片：左右滑动切换。右键导出照片。所有字段均为只读。'},
+  'zh-Hant':{backupFile:'備份檔案 (.dbp)',selectFile:'選擇檔案',notSelected:'未選擇',password:'密碼',open:'開啟',date:'日期',restaurantName:'店名',diningType:'類型',recommend:'推薦度',genre:'類別',subGenre:'子類別',budget:'預算',address:'地址',landmark:'位置',homePage:'首頁',phone:'電話',memo:'備註',back:'上一筆',next:'下一筆',photo:'相片',exportPhoto:'匯出此相片',decrypting:'解密中…',reading:'讀取資料中…',loaded:'已載入 {n} 筆記錄。',noRecords:'沒有記錄。',fail:'失敗：密碼錯誤或檔案損毀。',needFile:'請選擇檔案。',needPassword:'請輸入密碼。',hint:'相片：左右滑動切換。右鍵匯出相片。所有欄位皆為唯讀。'}
+};
+/* タイトル・回転ツールチップ（I18N とは別管理・keyごとに言語辞書） */
+const MORE = {
+  title:{ja:'Dining Logbook バックアップ閲覧',en:'Dining Logbook Backup Viewer',de:'Dining Logbook Backup-Viewer',fr:'Visionneuse de sauvegarde Dining Logbook',es:'Visor de copias de Dining Logbook',it:'Visualizzatore backup Dining Logbook',ko:'Dining Logbook 백업 뷰어',nl:'Dining Logbook back-upviewer',pt:'Visualizador de backup do Dining Logbook',ru:'Просмотр резервных копий Dining Logbook','zh-Hans':'Dining Logbook 备份查看器','zh-Hant':'Dining Logbook 備份檢視器'},
+  rotate:{ja:'写真を90°回転',en:'Rotate photo 90°',de:'Foto um 90° drehen',fr:'Pivoter la photo de 90°',es:'Girar foto 90°',it:'Ruota foto di 90°',ko:'사진 90° 회전',nl:'Foto 90° draaien',pt:'Girar foto 90°',ru:'Повернуть фото на 90°','zh-Hans':'旋转照片90°','zh-Hant':'旋轉相片90°'},
+  rotateLabel:{ja:'写真の回転',en:'Rotate',de:'Drehen',fr:'Pivoter',es:'Girar',it:'Ruota',ko:'회전',nl:'Draaien',pt:'Girar',ru:'Поворот','zh-Hans':'旋转','zh-Hant':'旋轉'},
+  photoHint:{ja:'クリックして拡大表示 / 右クリックでファイル書き出し',en:'Click to enlarge / Right-click to export',de:'Klicken zum Vergrößern / Rechtsklick zum Exportieren',fr:'Cliquer pour agrandir / Clic droit pour exporter',es:'Clic para ampliar / Clic derecho para exportar',it:'Clic per ingrandire / Clic destro per esportare',ko:'클릭하여 확대 / 우클릭으로 내보내기',nl:'Klik om te vergroten / Rechterklik om te exporteren',pt:'Clique para ampliar / Clique com o botão direito para exportar',ru:'Клик — увеличить / Правый клик — экспорт','zh-Hans':'点击放大 / 右键导出文件','zh-Hant':'點擊放大 / 右鍵匯出檔案'},
+  majorClassification:{ja:'大分類',en:'Major type',de:'Haupttyp',fr:'Type principal',es:'Tipo principal',it:'Tipo principale',ko:'대분류',nl:'Hoofdtype',pt:'Tipo principal',ru:'Основной тип','zh-Hans':'大类','zh-Hant':'大類'},
+  classification:{ja:'分類',en:'Type',de:'Typ',fr:'Type',es:'Tipo',it:'Tipo',ko:'분류',nl:'Type',pt:'Tipo',ru:'Тип','zh-Hans':'分类','zh-Hant':'分類'},
+  horizontalIndex:{ja:'味マップ 横',en:'Flavor map X',de:'Flavor-Map X',fr:'Carte des saveurs X',es:'Mapa de sabores X',it:'Mappa dei sapori X',ko:'플레이버 맵 X',nl:'Smaakkaart X',pt:'Mapa de sabores X',ru:'Карта вкусов X','zh-Hans':'风味图 X','zh-Hant':'風味圖 X'},
+  verticalIndex:{ja:'味マップ 縦',en:'Flavor map Y',de:'Flavor-Map Y',fr:'Carte des saveurs Y',es:'Mapa de sabores Y',it:'Mappa dei sapori Y',ko:'플레이버 맵 Y',nl:'Smaakkaart Y',pt:'Mapa de sabores Y',ru:'Карта вкусов Y','zh-Hans':'风味图 Y','zh-Hant':'風味圖 Y'}
+};
+let lang = 'en';
+function t(k){ if(I18N[lang]&&I18N[lang][k]!=null) return I18N[lang][k]; if(MORE[k]) return MORE[k][lang]||MORE[k].en; return (I18N.en&&I18N.en[k])||k; }
+
+/* 右カラム＝レコード項目 / 左カラム(PHOTOFIELDS)＝写真ごとの分類・味マップ座標 */
+const FIELDS = [
+  {key:'date',           col:'DateInfo',              type:'date'},
+  {key:'restaurantName', col:'RestaurantName'},
+  {key:'diningType',     col:'RestaurantOrByMyself',  type:'restaurant'},
+  {key:'recommend',      col:'Recommend',             type:'stars'},
+  {key:'address',        col:'Address'},
+  {key:'landmark',       col:'Prefecture'},
+  {key:'homePage',       col:'HomePageAddress'},
+  {key:'phone',          col:'TelNo'},
+  {key:'memo',           col:'Memo',                  multiline:true},
+];
+const PHOTOFIELDS = [
+  {key:'majorClassification', col:'MajorClassification', type:'genreMajor'},
+  {key:'classification',      col:'Classification',      type:'classSub'},
+  {key:'horizontalIndex',     col:'HorizontalIndex',     type:'num'},
+  {key:'verticalIndex',       col:'VerticalIndex',       type:'num'},
+];
+
+/* ============================================================
+   復号 (DLB2 / DLB1) — BackupCipher.cs と同一
+   ============================================================ */
+const te = new TextEncoder();
+async function deriveKey(password, salt){
+  const km = await crypto.subtle.importKey('raw', te.encode(password), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2', salt, iterations:100000, hash:'SHA-256'},
+    km, {name:'AES-GCM', length:256}, false, ['decrypt']);
+}
+function eqMagic(buf, str){ for(let i=0;i<str.length;i++){ if(buf[i]!==str.charCodeAt(i)) return false; } return true; }
+function concatChunks(chunks){ let total=0; for(const c of chunks) total+=c.length; const out=new Uint8Array(total); let o=0; for(const c of chunks){ out.set(c,o); o+=c.length; } return out; }
+async function decryptDLB1(buf, password){
+  const salt=buf.slice(5,21), nonce=buf.slice(21,33), tag=buf.slice(33,49), cipher=buf.slice(49);
+  const key=await deriveKey(password, salt); const ct=new Uint8Array(cipher.length+16); ct.set(cipher,0); ct.set(tag,cipher.length);
+  return new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM', iv:nonce, tagLength:128}, key, ct));
+}
+async function decryptDLB2(buf, password){
+  const dv=new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+  const salt=buf.slice(5,21), nonceBase=buf.slice(21,29); let pos=33;
+  const key=await deriveKey(password, salt); const parts=[]; let idx=0;
+  while(pos < buf.length){
+    const n=dv.getInt32(pos,false); pos+=4;
+    const tag=buf.slice(pos,pos+16); pos+=16; const cipher=buf.slice(pos,pos+n); pos+=n;
+    const isLast = pos >= buf.length;
+    const nonce=new Uint8Array(12); nonce.set(nonceBase,0); new DataView(nonce.buffer).setUint32(8, idx>>>0, false);
+    const aad=new Uint8Array(5); new DataView(aad.buffer).setUint32(0, idx>>>0, false); aad[4]=isLast?1:0;
+    const ct=new Uint8Array(n+16); ct.set(cipher,0); ct.set(tag,n);
+    parts.push(new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM', iv:nonce, additionalData:aad, tagLength:128}, key, ct))); idx++;
+  }
+  return concatChunks(parts);
+}
+async function decryptBackup(buf, password){
+  if(buf.length<5) throw new Error('short');
+  if(eqMagic(buf,'DLB2')){ if(buf[4]!==2) throw new Error('ver'); return decryptDLB2(buf,password); }
+  if(eqMagic(buf,'DLB1')){ if(buf[4]!==1) throw new Error('ver'); return decryptDLB1(buf,password); }
+  throw new Error('format');
+}
+
+/* ============================================================
+   最小SQLite読取（読み取り専用・オーバーフロー対応）
+   ============================================================ */
+class SQLiteReader{
+  constructor(bytes){ this.b=bytes; const dv=new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    let ps=dv.getUint16(16,false); if(ps===1) ps=65536; this.pageSize=ps; const reserved=bytes[20]||0;
+    this.usable=ps-reserved; this.textEnc=dv.getUint32(56,false)||1; this.dv=dv; }
+  decodeText(u8){ let enc='utf-8'; if(this.textEnc===2) enc='utf-16le'; else if(this.textEnc===3) enc='utf-16be';
+    try{ return new TextDecoder(enc).decode(u8); }catch(e){ return new TextDecoder('utf-8').decode(u8); } }
+  readVarint(off){ let r=0n,i=0; for(;i<8;i++){ const c=this.b[off+i]; r=(r<<7n)|BigInt(c&0x7f); if((c&0x80)===0) return [r,i+1]; } r=(r<<8n)|BigInt(this.b[off+8]); return [r,9]; }
+  pageStart(pn){ return (pn-1)*this.pageSize; }
+  readTable(rootpage){ const rows=[]; const visit=(pn)=>{
+      const start=this.pageStart(pn); const hdr=(pn===1)?100:0; const type=this.b[start+hdr]; const dv=this.dv;
+      const nCells=dv.getUint16(start+hdr+3,false);
+      if(type===0x0d){ const base=start+hdr+8; for(let i=0;i<nCells;i++){ this.readLeafCell(start+dv.getUint16(base+i*2,false), rows); } }
+      else if(type===0x05){ const base=start+hdr+12; for(let i=0;i<nCells;i++){ visit(dv.getUint32(start+dv.getUint16(base+i*2,false),false)); } visit(dv.getUint32(start+hdr+8,false)); }
+    }; visit(rootpage); return rows; }
+  readLeafCell(off, rows){
+    let [payloadLen, n1]=this.readVarint(off); off+=n1; let [rowid, n2]=this.readVarint(off); off+=n2;
+    const P=Number(payloadLen); const U=this.usable; const X=U-35; let payload;
+    if(P<=X){ payload=this.b.slice(off, off+P); }
+    else{ const M=Math.floor(((U-12)*32)/255)-23; const K=M+((P-M)%(U-4)); const local=(K<=X)?K:M;
+      const chunks=[ this.b.slice(off, off+local) ]; let ovfl=this.dv.getUint32(off+local,false); let remaining=P-local;
+      while(ovfl!==0 && remaining>0){ const s=this.pageStart(ovfl); const next=this.dv.getUint32(s,false); const take=Math.min(U-4, remaining); chunks.push(this.b.slice(s+4, s+4+take)); remaining-=take; ovfl=next; }
+      payload=concatChunks(chunks); }
+    rows.push({rowid, values:this.parseRecord(payload)});
+  }
+  parseRecord(rec){ let [hdrLen, hn]=this.readRecVarint(rec,0); let hp=hn; const HL=Number(hdrLen); const types=[];
+    while(hp<HL){ const [tt,tn]=this.readRecVarint(rec,hp); types.push(Number(tt)); hp+=tn; }
+    let bp=HL; const vals=[];
+    for(const tt of types){
+      if(tt===0){ vals.push(null); }
+      else if(tt>=1&&tt<=6){ const len=[0,1,2,3,4,6,8][tt]; vals.push(this.recIntBE(rec,bp,len)); bp+=len; }
+      else if(tt===7){ vals.push(new DataView(rec.buffer,rec.byteOffset+bp,8).getFloat64(0,false)); bp+=8; }
+      else if(tt===8){ vals.push(0n); } else if(tt===9){ vals.push(1n); }
+      else if(tt>=12){ const isText=(tt%2===1); const len=Math.floor((tt-(isText?13:12))/2); const slice=rec.slice(bp,bp+len); bp+=len; vals.push(isText? this.decodeText(slice) : slice); }
+      else { vals.push(null); }
+    } return vals; }
+  readRecVarint(rec,off){ let r=0n,i=0; for(;i<8;i++){ const c=rec[off+i]; r=(r<<7n)|BigInt(c&0x7f); if((c&0x80)===0) return [r,i+1]; } r=(r<<8n)|BigInt(rec[off+8]); return [r,9]; }
+  recIntBE(rec,off,len){ let v=0n; for(let i=0;i<len;i++) v=(v<<8n)|BigInt(rec[off+i]); const bits=BigInt(len*8), sb=1n<<(bits-1n); if(v&sb) v=v-(1n<<bits); return v; }
+  tables(){ const master=this.readTable(1); const list=[]; for(const r of master){ const v=r.values; if(v[0]==='table' && !String(v[1]).startsWith('sqlite_')) list.push({ name:v[1], rootpage:Number(v[3]), sql:(typeof v[4]==='string')?v[4]:'' }); } return list; }
+}
+function parseColumns(sql){ const cols=[]; let pkIndex=-1; const m=sql.match(/\(([\s\S]*)\)\s*$/); if(!m) return {cols,pkIndex};
+  const parts=[]; let depth=0,cur=''; for(const ch of m[1]){ if(ch==='(') depth++; if(ch===')') depth--; if(ch===','&&depth===0){ parts.push(cur); cur=''; } else cur+=ch; } if(cur.trim()) parts.push(cur);
+  for(const p of parts){ const s=p.trim(); if(/^(primary|foreign|unique|check|constraint)\b/i.test(s)) continue;
+    const nm=s.match(/^("([^"]+)"|\[([^\]]+)\]|`([^`]+)`|(\w+))/); if(!nm) continue; const name=nm[2]||nm[3]||nm[4]||nm[5]; const idx=cols.length; cols.push(name);
+    if(/\binteger\b/i.test(s) && /\bprimary\s+key\b/i.test(s)) pkIndex=idx; }
+  return {cols,pkIndex}; }
+
+/* ===== 表示ユーティリティ ===== */
+function imageMime(u8){ if(!u8||u8.length<4) return null;
+  if(u8[0]===0xFF&&u8[1]===0xD8&&u8[2]===0xFF) return 'image/jpeg';
+  if(u8[0]===0x89&&u8[1]===0x50&&u8[2]===0x4E&&u8[3]===0x47) return 'image/png';
+  if(u8[0]===0x47&&u8[1]===0x49&&u8[2]===0x46) return 'image/gif';
+  if(u8[0]===0x52&&u8[1]===0x49&&u8[2]===0x46) return 'image/webp'; return null; }
+function u8ToBase64(u8){ let s=''; const CH=0x8000; for(let i=0;i<u8.length;i+=CH){ s+=String.fromCharCode.apply(null,u8.subarray(i,i+CH)); } return btoa(s); }
+function imgDataUrl(u8){ const m=imageMime(u8); return m? `data:${m};base64,${u8ToBase64(u8)}` : null; }
+function pad2(n){ return String(n).padStart(2,'0'); }
+function fmtDate(v){ try{
+    if(typeof v==='bigint'){ const ms=Number(v/10000n)-62135596800000; const d=new Date(ms);
+      if(!isNaN(d)&&d.getUTCFullYear()>1900&&d.getUTCFullYear()<2200) return `${d.getUTCFullYear()}/${pad2(d.getUTCMonth()+1)}/${pad2(d.getUTCDate())} ${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}`; return v.toString(); }
+    if(typeof v==='string') return v; }catch(e){} return String(v); }
+function esc(s){ return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function sanitizeName(s){ return String(s).replace(/[\\/:*?"<>|]+/g,'_').replace(/\s+/g,'_').slice(0,60)||'photo'; }
+const $=id=>document.getElementById(id);
+
+/* ===== マスター名称解決 ===== */
+function masterLangKey(){ return MASTER.genres && MASTER.genres[lang] ? lang : 'en'; }
+function genreList(){ const g=MASTER.genres||{}; return g[lang]||g.en||[]; }
+function genreName(gid){ const e=genreList().find(x=>Number(x.GenreId)===gid); return e? e.Genre : String(gid); }
+function subGenreName(gid,sid){ const e=genreList().find(x=>Number(x.GenreId)===gid && Number(x.SubGenreId)===sid); return e? e.SubGenre : String(sid); }
+function fromArr(name, i){ const o=MASTER[name]||{}; const arr=o[lang]||o.en||[]; return (arr[i]!=null)?arr[i]:String(i); }
+
+let DB=null, TABLEDATA={}, DINING=null, PHOTOTBL=null;
+let REC=[]; let ri=0, pi=0;
+
+function valByName(td,row,name){ const i=td.cols.indexOf(name); return i<0?null:row.values[i]; }
+function idOf(td,row){ if(td.pkIndex>=0){ const v=row.values[td.pkIndex]; return v===null? row.rowid : v; } return row.rowid; }
+
+function formatField(f, row){
+  const v = valByName(DINING, row, f.col);
+  if(v===null||v===undefined) return '';
+  switch(f.type){
+    case 'date': return fmtDate(v);
+    case 'restaurant': return fromArr('restaurants', Number(v));
+    case 'budget': return fromArr('budgets', Number(v));
+    case 'genre': return genreName(Number(v));
+    case 'subgenre': return subGenreName(Number(valByName(DINING,row,'Genre')), Number(v));
+    case 'stars': { const n=Number(v); return (n>=0&&n<=5)? ('★'.repeat(n)+'☆'.repeat(5-n)) : String(v); }
+    default: return (typeof v==='bigint')? v.toString() : (v instanceof Uint8Array? '[BLOB]' : String(v));
+  }
+}
+function formatPhotoField(f, prow){
+  const v = valByName(PHOTOTBL, prow, f.col);
+  if(v===null||v===undefined) return '';
+  switch(f.type){
+    case 'genreMajor': return genreName(Number(v));
+    case 'classSub': return subGenreName(Number(valByName(PHOTOTBL,prow,'MajorClassification')), Number(v));
+    case 'arr1': return fromArr('subClassification1', Number(v));
+    case 'arr2': return fromArr('subClassification2', Number(v));
+    case 'num': { const n=Number(v); return Number.isFinite(n)? (Number.isInteger(n)?String(n):n.toFixed(2)) : ''; }
+    default: return (typeof v==='bigint')? v.toString() : String(v);
+  }
+}
+function renderPhotoFields(){
+  const box=$('pfields'); if(!box) return; box.innerHTML='';
+  const rec=REC[ri]; const ph=rec&&rec.photos[pi]; const prow=ph?ph.row:null;
+  for(const f of PHOTOFIELDS){ const row=document.createElement('div'); row.className='frow';
+    const val = prow? formatPhotoField(f, prow) : '';
+    row.innerHTML=`<div class="flabel">${esc(t(f.key))}</div><div class="fval">${esc(val)}</div>`; box.appendChild(row); }
+}
+
+/* ===== 言語 ===== */
+function detectLang(){ try{ const s=localStorage.getItem('dbpviewer_lang'); if(s&&I18N[s]) return s; }catch(e){}
+  const n=(navigator.language||'en'); if(/^zh/i.test(n)) return /(TW|HK|MO|Hant)/i.test(n)?'zh-Hant':'zh-Hans';
+  const two=n.slice(0,2).toLowerCase(); return I18N[two]?two:'en'; }
+function setLang(l){ lang=I18N[l]?l:'en'; try{ localStorage.setItem('dbpviewer_lang', lang); }catch(e){}
+  document.documentElement.lang=lang; applyI18n(); if(REC.length){ renderRecord(); setStatus('ok', t('loaded').replace('{n}', REC.length)); } }
+function applyI18n(){
+  $('title').textContent='Craft Beer Hunter db-file Viewer'; // 製品名は全言語共通で固定
+  $('t_backup').textContent=t('backupFile'); $('t_select').textContent=t('selectFile');
+  $('t_pw').textContent=t('password'); $('open').textContent=t('open');
+  $('back').textContent=t('back'); $('next').textContent=t('next');
+  $('rotate').title=t('rotate'); $('t_rotate').textContent=t('rotateLabel');
+  $('photo').title=t('photoHint');
+  $('pempty').textContent=t('photo'); $('ctx').textContent=t('exportPhoto');
+  if(!$('file').files[0]) $('filename').textContent=t('notSelected');
+}
+function setStatus(cls, msg){ const st=$('status'); st.className=cls||''; st.textContent=msg||''; }
+
+/* ===== 開く ===== */
+async function openBackup(buf, pw){
+  setStatus('', t('decrypting')); $('open').disabled=true;
+  try{
+    const dbBytes=await decryptBackup(buf, pw);
+    setStatus('', t('reading'));
+    DB=new SQLiteReader(dbBytes); TABLEDATA={};
+    for(const tb of DB.tables()){ const {cols,pkIndex}=parseColumns(tb.sql); TABLEDATA[tb.name]={cols,pkIndex,rows:DB.readTable(tb.rootpage)}; }
+    DINING=TABLEDATA['CraftBeer']; PHOTOTBL=TABLEDATA['CraftBeerPhoto']||null; if(!DINING) throw new Error('no CraftBeer');
+    buildData();
+    if(!REC.length){ setStatus('ok', t('noRecords')); clearView(); return; }
+    ri=0; renderRecord(); setStatus('ok', t('loaded').replace('{n}', REC.length));
+  }catch(e){ console.error(e); setStatus('err', t('fail')); clearView(); }
+  finally{ $('open').disabled=false; }
+}
+function clearView(){ $('ptrack').innerHTML=''; $('pempty').style.display='flex'; $('pcount').textContent=''; $('pmemo').textContent='';
+  $('pprev').style.display='none'; $('pnext').style.display='none'; $('fields').innerHTML=''; const _pf=$('pfields'); if(_pf) _pf.innerHTML=''; $('reccount').textContent=''; }
+function buildData(){
+  const d=DINING, p=TABLEDATA['CraftBeerPhoto']; REC=[];
+  const rows=[...d.rows].sort((a,b)=>{ const av=valByName(d,a,'DateInfo'), bv=valByName(d,b,'DateInfo'); const an=(typeof av==='bigint')?av:0n, bn=(typeof bv==='bigint')?bv:0n; return bn>an?1:(bn<an?-1:0); });
+  const byId={};
+  if(p){ for(const r of p.rows){ const did=Number(valByName(p,r,'CraftBeerId')); (byId[did]=byId[did]||[]).push(r); }
+    for(const k in byId) byId[k].sort((a,b)=>Number(valByName(p,a,'PhotoIndex'))-Number(valByName(p,b,'PhotoIndex'))); }
+  for(const row of rows){ const id=Number(idOf(d,row)); const photos=[];
+    for(const pr of (byId[id]||[])){ const img=valByName(p,pr,'Image'), th=valByName(p,pr,'Thumbnail');
+      const bytes=(img instanceof Uint8Array && imageMime(img))?img:((th instanceof Uint8Array && imageMime(th))?th:null);
+      if(bytes) photos.push({bytes, comment:(valByName(p,pr,'Comment')||''), row:pr}); }
+    if(!photos.length){ const disp=valByName(d,row,'PhotoListDisp'); if(disp instanceof Uint8Array && imageMime(disp)) photos.push({bytes:disp, comment:'', row:null}); }
+    REC.push({row, id, photos}); }
+}
+
+/* ===== 描画 ===== */
+function renderRecord(){
+  const rec=REC[ri]; const box=$('fields'); box.innerHTML='';
+  for(const f of FIELDS){ const row=document.createElement('div'); row.className='frow'+(f.multiline?' memo':'');
+    row.innerHTML=`<div class="flabel">${esc(t(f.key))}</div><div class="fval">${esc(formatField(f, rec.row))}</div>`; box.appendChild(row); }
+  renderPhotos();
+  $('reccount').textContent=`${ri+1} / ${REC.length}`;
+  $('back').disabled = ri<=0; $('next').disabled = ri>=REC.length-1;
+}
+// 写真をボックスにフィット（回転対応）。img は絶対配置・中央基準で自然サイズをscale。
+function fitImg(img, slide, rot){
+  const nw=img.naturalWidth, nh=img.naturalHeight, bw=slide.clientWidth, bh=slide.clientHeight;
+  if(!nw||!nh||!bw||!bh){ img.style.transform=`translate(-50%,-50%) rotate(${rot||0}deg)`; return; }
+  img.style.width=nw+'px'; img.style.height=nh+'px'; img.style.maxWidth='none'; img.style.maxHeight='none';
+  const s=((rot||0)%180===0)? Math.min(bw/nw, bh/nh) : Math.min(bw/nh, bh/nw);
+  img.style.transform=`translate(-50%,-50%) rotate(${rot||0}deg) scale(${s})`;
+}
+function renderPhotos(){
+  const rec=REC[ri]; pi=0; const track=$('ptrack'); track.innerHTML=''; track.style.transition='none'; track.style.transform='translateX(0)';
+  $('pempty').style.display = rec.photos.length? 'none':'flex';
+  for(const ph of rec.photos){ const slide=document.createElement('div'); slide.className='slide';
+    const img=document.createElement('img'); img.draggable=false;
+    const applyFit=()=>fitImg(img, slide, ph.rot||0);
+    img.addEventListener('load', applyFit);
+    img.addEventListener('click',()=>openLightbox(img.src, ph.rot||0));
+    img.src=imgDataUrl(ph.bytes);
+    if(img.complete && img.naturalWidth) applyFit();
+    slide.appendChild(img); track.appendChild(slide); }
+  updatePhoto();
+}
+function updatePhoto(){
+  const photos=REC[ri].photos; const n=photos.length; const track=$('ptrack');
+  track.style.transition='transform .25s ease'; track.style.transform=`translateX(${-pi*100}%)`;
+  $('pcount').textContent = n? `${pi+1} / ${n}` : '';
+  $('pprev').style.display=(n>1)?'flex':'none'; $('pnext').style.display=(n>1)?'flex':'none';
+  $('pmemo').textContent = n? (photos[pi].comment||'') : '';
+  $('rotate').disabled = !n;
+  renderPhotoFields();
+}
+function photoStep(dir){ const n=REC[ri].photos.length; if(n<2) return; pi=(pi+dir+n)%n; updatePhoto(); }
+function currentImg(){ const s=$('ptrack').children[pi]; return s? s.querySelector('img'):null; }
+function rotateCurrent(){ const rec=REC[ri]; if(!rec||!rec.photos.length) return; const ph=rec.photos[pi];
+  ph.rot=(((ph.rot||0)+90)%360); const img=currentImg(), slide=$('ptrack').children[pi]; if(img&&slide) fitImg(img, slide, ph.rot);
+  if($('lightbox').style.display==='flex'){ lbRot=ph.rot; fitLightbox(); } }
+// 拡大表示（回転を引き継ぐ）
+let lbRot=0;
+function openLightbox(src, rot){
+  lbRot=rot||0; const img=$('lightboxImg');
+  img.onload=fitLightbox; img.src=src; $('lightbox').style.display='flex';
+  if(img.complete && img.naturalWidth) fitLightbox();
+}
+function fitLightbox(){
+  const img=$('lightboxImg'); const nw=img.naturalWidth, nh=img.naturalHeight;
+  const bw=window.innerWidth*0.94, bh=window.innerHeight*0.94;
+  if(!nw||!nh){ img.style.transform=`translate(-50%,-50%) rotate(${lbRot}deg)`; return; }
+  img.style.width=nw+'px'; img.style.height=nh+'px'; img.style.maxWidth='none'; img.style.maxHeight='none';
+  const s=(lbRot%180===0)? Math.min(bw/nw,bh/nh) : Math.min(bw/nh,bh/nw);
+  img.style.transform=`translate(-50%,-50%) rotate(${lbRot}deg) scale(${s})`;
+}
+
+/* ===== 操作 ===== */
+(function initLangPicker(){ const sel=$('lang'); for(const [code,name] of LANGS){ const o=document.createElement('option'); o.value=code; o.textContent=name; sel.appendChild(o); }
+  lang=detectLang(); sel.value=lang; sel.addEventListener('change',()=>setLang(sel.value)); })();
+applyI18n();
+
+$('file').addEventListener('change',()=>{ const f=$('file').files[0]; $('filename').textContent = f? f.name : t('notSelected'); });
+$('open').addEventListener('click', async ()=>{ const f=$('file').files[0], pw=$('pw').value;
+  if(!f){ setStatus('err', t('needFile')); return; } if(!pw){ setStatus('err', t('needPassword')); return; }
+  await openBackup(new Uint8Array(await f.arrayBuffer()), pw); });
+$('pw').addEventListener('keydown',e=>{ if(e.key==='Enter') $('open').click(); });
+$('back').addEventListener('click',()=>{ if(ri>0){ ri--; renderRecord(); } });
+$('next').addEventListener('click',()=>{ if(ri<REC.length-1){ ri++; renderRecord(); } });
+$('rotate').addEventListener('click', rotateCurrent);
+window.addEventListener('resize',()=>{
+  if($('lightbox').style.display==='flex') fitLightbox();
+  const rec=REC[ri]; if(!rec||!rec.photos.length) return;
+  const img=currentImg(), slide=$('ptrack').children[pi]; if(img&&slide) fitImg(img, slide, rec.photos[pi].rot||0); });
+
+const photoEl=$('photo'); let sx=null;
+photoEl.addEventListener('pointerdown',e=>{ if(e.button===2) return; sx=e.clientX; });
+photoEl.addEventListener('pointerup',e=>{ if(sx==null) return; const dx=e.clientX-sx; sx=null; if(Math.abs(dx)>40) photoStep(dx<0?1:-1); });
+photoEl.addEventListener('pointercancel',()=>{ sx=null; });
+$('pprev').addEventListener('click',()=>photoStep(-1));
+$('pnext').addEventListener('click',()=>photoStep(1));
+document.addEventListener('keydown',e=>{ if(!REC.length) return; if(e.key==='ArrowLeft') photoStep(-1); else if(e.key==='ArrowRight') photoStep(1); });
+
+let ctxBytes=null, ctxName='photo';
+photoEl.addEventListener('contextmenu',e=>{ const rec=REC[ri]; if(!rec||!rec.photos.length) return; e.preventDefault();
+  ctxBytes=rec.photos[pi].bytes;
+  const name=(valByName(DINING,rec.row,'RestaurantName')||'photo');
+  const dt=fmtDate(valByName(DINING,rec.row,'DateInfo')).replace(/[\/: ]/g,'-');
+  ctxName=sanitizeName(`${name}_${dt}_${pi+1}`);
+  const m=$('ctx'); m.style.left=Math.min(e.pageX, window.scrollX+window.innerWidth-190)+'px'; m.style.top=(e.pageY)+'px'; m.style.display='block'; });
+$('ctx').addEventListener('click',()=>{ if(ctxBytes) exportPhoto(ctxBytes, ctxName); $('ctx').style.display='none'; });
+document.addEventListener('pointerdown',e=>{ if(e.target!==$('ctx')) $('ctx').style.display='none'; });
+window.addEventListener('scroll',()=>{ $('ctx').style.display='none'; });
+function exportPhoto(bytes, baseName){ const mime=imageMime(bytes)||'image/jpeg';
+  const ext = mime==='image/png'?'png' : mime==='image/gif'?'gif' : mime==='image/webp'?'webp' : 'jpg';
+  const blob=new Blob([bytes],{type:mime}); const url=URL.createObjectURL(blob);
+  const a=document.createElement('a'); a.href=url; a.download=`${baseName}.${ext}`; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url), 1500); }
+
+$('lightbox').addEventListener('click',()=>{ $('lightbox').style.display='none'; $('lightboxImg').src=''; });
+
+/* [開発用] ?sample でローカルサーバ経由なら testdata/sample.dbp を自動読込 */
+(async function devAutoload(){ try{ const q=new URLSearchParams(location.search); if(!q.has('sample')) return; if(location.protocol==='file:') return;
+    const res=await fetch('testdata/sample.dbp'); if(!res.ok) return; const buf=new Uint8Array(await res.arrayBuffer());
+    const pw=q.get('pw')||prompt('sample password','test1234')||''; $('pw').value=pw; $('filename').textContent='sample.dbp';
+    await openBackup(buf, pw); }catch(e){ console.warn('[dev] autoload skipped', e); } })();
+</script>
+</body>
+</html>
