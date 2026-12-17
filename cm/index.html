@@ -290,7 +290,7 @@
                             "type":  "num"
                         }
                     ],
-    "merge":  {"fileName":"CoffeeMania","kinds":["Coffee","CoffeePhoto","Recipe","RecipeUse"],"parents":{"CoffeePhoto":{"CoffeeId":"Coffee"},"RecipeUse":{"RecipeId":"Recipe","PhotoId":"CoffeePhoto"}},"required":{"CoffeePhoto":"CoffeeId","RecipeUse":"PhotoId"},"keys":{"Coffee":["RestaurantName","DateInfo"],"CoffeePhoto":["@CoffeeId","PhotoIndex","#Thumbnail"],"Recipe":["^Name"],"RecipeUse":["@PhotoId","UsedAt"]},"images":["CoffeePhoto"],"order":{"table":"CoffeePhoto","fk":"CoffeeId","index":"PhotoIndex","main":"Coffee","cover":"PhotoListDispNo"},"noMeta":["RecipeUse"]}
+    "merge":  {"fileName":"CoffeeMania","kinds":["Coffee","CoffeePhoto","Recipe","RecipeUse"],"parents":{"CoffeePhoto":{"CoffeeId":"Coffee"},"RecipeUse":{"RecipeId":"Recipe","CoffeeId":"Coffee","PhotoId":"CoffeePhoto"}},"required":{"CoffeePhoto":"CoffeeId"},"keys":{"Coffee":["RestaurantName","DateInfo"],"CoffeePhoto":["@CoffeeId","PhotoIndex","#Thumbnail"],"Recipe":["^Name"],"RecipeUse":["@CoffeeId","@PhotoId","UsedAt"]},"images":["CoffeePhoto"],"order":{"table":"CoffeePhoto","fk":"CoffeeId","index":"PhotoIndex","main":"Coffee","cover":"PhotoListDispNo"},"noMeta":["RecipeUse"]}
 }
 </script>
 <script id="masterData" type="application/json">

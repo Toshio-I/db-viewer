@@ -290,7 +290,7 @@
                             "type":  "num"
                         }
                     ],
-    "merge":  {"fileName":"WineCollection","kinds":["Wine","WinePhoto","Bottle","BottleUse"],"parents":{"WinePhoto":{"WineId":"Wine"},"BottleUse":{"BottleId":"Bottle","PhotoId":"WinePhoto"}},"required":{"WinePhoto":"WineId","BottleUse":["BottleId","PhotoId"]},"keys":{"Wine":["RestaurantName","DateInfo"],"WinePhoto":["@WineId","PhotoIndex","#Thumbnail"],"Bottle":["^Name","Vintage"],"BottleUse":["@BottleId","@PhotoId","UsedAt"]},"images":["WinePhoto"],"order":{"table":"WinePhoto","fk":"WineId","index":"PhotoIndex","main":"Wine","cover":"PhotoListDispNo"},"noMeta":["BottleUse"]}
+    "merge":  {"fileName":"WineCollection","kinds":["Wine","WinePhoto","Bottle","BottleUse"],"parents":{"WinePhoto":{"WineId":"Wine"},"BottleUse":{"BottleId":"Bottle","WineId":"Wine","PhotoId":"WinePhoto"}},"required":{"WinePhoto":"WineId","BottleUse":"BottleId"},"keys":{"Wine":["RestaurantName","DateInfo"],"WinePhoto":["@WineId","PhotoIndex","#Thumbnail"],"Bottle":["^Name","Vintage"],"BottleUse":["@BottleId","@WineId","@PhotoId","UsedAt"]},"images":["WinePhoto"],"order":{"table":"WinePhoto","fk":"WineId","index":"PhotoIndex","main":"Wine","cover":"PhotoListDispNo"},"noMeta":["BottleUse"]}
 }
 </script>
 <script id="masterData" type="application/json">
